@@ -26,7 +26,6 @@ export * from "./enrollment/updateEnrollment";
 export * from "./enrollment/deleteEnrollment";
 
 export * from "./lecture/createRequest";
-export * from "./lecture/generateLectures";
 export * from "./lecture/getMyRequests";
 export * from "./lecture/getPendingRequests";
 export * from "./lecture/getTodaySchedule";
@@ -51,3 +50,11 @@ export * from "./semester/create";
 export * from "./semester/getSemester";
 export * from "./semester/updateSemesterStatus";
 
+export * from "./holiday/create";
+export * from "./holiday/getHolidays";
+export * from "./holiday/deleteHoliday";
+
+export * from "./timetable/getSlotsBySemester";
+export * from "./timetable/deleteSlot";
+export * from "./timetable/generatelectures";
+export * from "./timetable/createTimetableSlot";

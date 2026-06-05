@@ -1,30 +1,35 @@
 'use client';
 
-import React from 'react';
 import {
   LayoutDashboard, BookOpen, CalendarDays,
-  BarChart3, Settings, ScanFace,
-  Users, GraduationCap
+  BarChart3, ScanFace,
+  Users, GraduationCap,
+  Calendar,
+  Calculator,
+  Clock4,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useDispatch, useSelector } from 'react-redux';
-import { RootState } from '@/config/store';
 import Logout from '@/features/auth/components/Logout';
 
 
-type User={
-  firstName:string;
-  role:string
+type User = {
+  firstName: string;
+  role: string
 }
 
 const navItems = [
-  { id: 'dashboard',   label: 'Dashboard',   icon: <LayoutDashboard size={18} />, href: '/manager' },
-  { id: 'courses',     label: 'Courses',     icon: <BookOpen        size={18} />, href: '/manager/courses' },
-  { id: 'classes',     label: 'Classes',     icon: <CalendarDays    size={18} />, href: '/manager/classes' },
-  { id: 'enrollments', label: 'Enrollments', icon: <GraduationCap   size={18} />, href: '/manager/enrollments' },
-  { id: 'reports',     label: 'Reports',     icon: <BarChart3       size={18} />, href: '/manager/reports' },
-  { id: 'users',       label: 'Users',       icon: <Users           size={18} />, href: '/manager/user' },
+  { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} />, href: '/manager' },
+  { id: 'courses', label: 'Courses', icon: <BookOpen size={18} />, href: '/manager/courses' },
+  { id: 'classes', label: 'Classes', icon: <CalendarDays size={18} />, href: '/manager/classes' },
+  { id: 'enrollments', label: 'Enrollments', icon: <GraduationCap size={18} />, href: '/manager/enrollments' },
+  { id: 'reports', label: 'Reports', icon: <BarChart3 size={18} />, href: '/manager/reports' },
+  { id: 'users', label: 'Users', icon: <Users size={18} />, href: '/manager/user' },
+  { id: 'holidays', label: 'Holidays', icon: <Calendar size={18} />, href: '/manager/holidays' },
+  { id: 'semester', label: 'Semester', icon: <Calculator size={18} />, href: '/manager/semester' },
+  { id: 'timetable', label: 'Timetable', icon: <Clock4 size={18} />, href: '/manager/timetable' },
+
+
 ];
 
 export default function ManagerSidebar({ user }: { user: User }) {
@@ -65,10 +70,10 @@ export default function ManagerSidebar({ user }: { user: User }) {
           );
         })}
 
-        <span className="text-[10px] font-semibold tracking-widest uppercase text-[#aba9b9] px-3 pt-6 pb-2">System</span>
+        {/* <span className="text-[10px] font-semibold tracking-widest uppercase text-[#aba9b9] px-3 pt-6 pb-2">System</span>
         <button className="flex items-center gap-3 px-[14px] py-[11px] rounded-[10px] text-sm font-medium text-[#aba9b9] hover:bg-[#181826] hover:text-[#e9e6f7] transition-all w-full text-left">
           <Settings size={18} /> Settings
-        </button>
+        </button> */}
 
 
         {/* <button className="flex items-center gap-3 px-[14px] py-[11px] rounded-[10px] text-sm font-medium text-[#ff716c] hover:bg-[rgba(255,113,108,0.08)] transition-all w-full text-left">
@@ -76,7 +81,7 @@ export default function ManagerSidebar({ user }: { user: User }) {
         </button> */}
 
         <div>
-          <Logout/>
+          <Logout />
         </div>
 
 

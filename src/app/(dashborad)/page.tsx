@@ -4,8 +4,9 @@ import { useMarkAttendance } from "@/features/attendance/hooks/useAttendanceApi"
 import { useGetMyCourses } from "@/features/course/hooks/useCourseApi";
 import { useGetMyAttendance } from "@/features/attendance/hooks/useAttendanceApi";
 import { useState, useRef, useCallback, useEffect } from "react";
+import QrScanner from "@/components/student/QrScanner";
 import {
-  QrCode, ShieldCheck, BookOpen, AlertTriangle, CheckCircle2,
+  ShieldCheck, BookOpen, AlertTriangle, CheckCircle2,
   Camera, ScanFace, X, ChevronRight, Loader2, Users,
   CalendarCheck, CalendarX, BarChart3, Zap,
 } from "lucide-react";
@@ -105,6 +106,7 @@ function AttendanceDetail({ courseId, courseName }: { courseId: string; courseNa
 /* ──────────────────────────────────────────────────────────── */
 export default function StudentAttendancePage() {
   const [qrToken, setQrToken] = useState("");
+  const [qrScanned, setQrScanned] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<{ id: string; name: string } | null>(null);
 
   /* Camera / face */
@@ -112,7 +114,6 @@ export default function StudentAttendancePage() {
   const [faceCaptured, setFaceCaptured] = useState(false);
   const [faceImage, setFaceImage] = useState<string>("");
   const [cameraError, setCameraError] = useState("");
-  const [step, setStep] = useState<"idle" | "qr" | "face" | "done">("idle");
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -125,6 +126,11 @@ export default function StudentAttendancePage() {
     : (fetchedCourses as any)?.data || (fetchedCourses as any)?.courses || [];
 
   const { mutate: markAttendance, isPending, isSuccess } = useMarkAttendance();
+
+  const handleQrScan = (token: string) => {
+    setQrToken(token);
+    setQrScanned(true);
+  };
 
   /* Start camera */
   const startCamera = useCallback(async () => {
@@ -163,7 +169,6 @@ export default function StudentAttendancePage() {
     setFaceImage(base64);
     setFaceCaptured(true);
     stopCamera();
-    setStep("done");
   };
 
   /* Submit */
@@ -181,7 +186,7 @@ export default function StudentAttendancePage() {
     );
   };
 
-  const canSubmit = qrToken.trim().length > 0 && faceCaptured && !isPending;
+  const canSubmit = qrScanned && faceCaptured && !isPending;
 
   return (
     <div>
@@ -220,36 +225,23 @@ export default function StudentAttendancePage() {
 
           {/* STEP 1: QR Code */}
           <div className={`bg-[#181826] rounded-2xl p-6 border transition-all duration-300 ${
-            step === "qr" || qrToken
-              ? "border-[rgba(182,160,255,0.3)] shadow-[0_0_30px_rgba(182,160,255,0.1)]"
+            qrScanned
+              ? "border-[rgba(104,250,221,0.3)] shadow-[0_0_30px_rgba(104,250,221,0.08)]"
               : "border-[rgba(71,71,84,0.3)]"
           }`}>
             <div className="flex items-center gap-3 mb-5">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#b6a0ff] to-[#7e51ff] flex items-center justify-center shadow-[0_4px_16px_rgba(126,81,255,0.35)]">
-                <QrCode size={18} color="#fff" />
+                <ScanFace size={18} color="#fff" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold text-[#e9e6f7]">Step 1: QR Code</h2>
-                  {qrToken && <CheckCircle2 size={15} className="text-[#68fadd]" />}
+                  <h2 className="text-base font-bold text-[#e9e6f7]">Step 1: Scan QR Code</h2>
+                  {qrScanned && <CheckCircle2 size={15} className="text-[#68fadd]" />}
                 </div>
-                <p className="text-xs text-[#aba9b9]">Enter the token shown by your teacher</p>
+                <p className="text-xs text-[#aba9b9]">Point your camera at the QR code shown by your teacher</p>
               </div>
             </div>
-
-            <input
-              id="qr-token-input"
-              value={qrToken}
-              onChange={(e) => { setQrToken(e.target.value); setStep("qr"); }}
-              placeholder="Paste or type the QR token (e.g. 8f92a4...)"
-              className="w-full bg-[#12121e] border border-[rgba(71,71,84,0.3)] rounded-xl px-4 py-3.5 text-sm text-[#e9e6f7] placeholder:text-[#aba9b9] focus:outline-none focus:border-[rgba(182,160,255,0.45)] focus:shadow-[0_0_0_3px_rgba(182,160,255,0.08)] transition-all tracking-wide"
-            />
-
-            {qrToken && (
-              <div className="mt-3 flex items-center gap-2 text-xs text-[#68fadd]">
-                <CheckCircle2 size={13} /> Token entered — proceed to face verification
-              </div>
-            )}
+            <QrScanner onScan={handleQrScan} />
           </div>
 
           {/* STEP 2: Face Verification */}
@@ -363,7 +355,7 @@ export default function StudentAttendancePage() {
               {faceCaptured && (
                 <div className="flex gap-3 w-full">
                   <button
-                    onClick={() => { setFaceCaptured(false); setFaceImage(""); setStep("qr"); }}
+                    onClick={() => { setFaceCaptured(false); setFaceImage(""); }}
                     className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm text-[#aba9b9] border border-[rgba(71,71,84,0.3)] hover:bg-[#1e1e2d] hover:text-[#e9e6f7] transition-colors"
                   >
                     <Camera size={14} /> Retake

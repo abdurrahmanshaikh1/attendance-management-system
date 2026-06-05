@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useGetTeachers } from '@/features/user/hooks/useUserApi';
 import { useGetCourses, useCreateCourse, useUpdateCourse, useDeleteCourse } from '@/features/course/hooks/useCourseApi';
 import { useGetClasses } from '@/features/class/hooks/useClassApi';
+import { useSemesters } from '@/features/semester/hooks/useSemesterApi';
 
 /* ─── helpers ─────────────────────────────────────────────────────── */
 const Avatar = ({ initials, color = 'from-[#7e51ff] to-[#56ebcf]' }: { initials: string; color?: string }) => (
@@ -17,7 +18,7 @@ const Avatar = ({ initials, color = 'from-[#7e51ff] to-[#56ebcf]' }: { initials:
 
 /* ─── empty course form ────────────────────────────────────────────── */
 const emptyForm = (): Omit<Course, '_id' | 'createdAt' | 'updatedAt'> => ({
-  code: '', name: '', class: '', type: 'compulsory', teacher: null,
+  code: '', name: '', class: '', semester: '', type: 'compulsory', teacher: null,
 });
 
 /* ─── modal ────────────────────────────────────────────────────────── */
@@ -26,12 +27,13 @@ interface ModalProps {
   course: Course | null;
   backendClasses: any[];
   backendTeachers: any[];
+  backendSemesters: any[];
   onClose: () => void;
   onSave: (data: Omit<Course, '_id' | 'createdAt' | 'updatedAt'>) => void;
   onAssign: (courseId: string, teacherId: string | null) => void;
 }
 
-function CourseModal({ mode, course, backendClasses, backendTeachers, onClose, onSave, onAssign }: ModalProps) {
+function CourseModal({ mode, course, backendClasses, backendTeachers, backendSemesters, onClose, onSave, onAssign }: ModalProps) {
   // Helpers to resolve names to backend IDs for the select inputs
   const getTeacherId = (val: string | null | undefined) => {
     if (!val) return null;
@@ -45,10 +47,16 @@ function CourseModal({ mode, course, backendClasses, backendTeachers, onClose, o
     return found ? (found._id || found.id) : val;
   };
 
+  const getSemesterId = (val: string | null | undefined) => {
+    if (!val) return '';
+    const found = backendSemesters.find(s => s.name === val || s._id === val || s.id === val);
+    return found ? (found._id || found.id) : val;
+  };
+
   const [form, setForm] = useState<Omit<Course, '_id' | 'createdAt' | 'updatedAt' | 'type'>>(
     course
-      ? { code: course.code, name: course.name, class: getClassId(course.class), teacher: getTeacherId(course.teacher) }
-      : { code: '', name: '', class: '', teacher: null }
+      ? { code: course.code, name: course.name, class: getClassId(course.class), semester: getSemesterId(course.semester), teacher: getTeacherId(course.teacher) }
+      : { code: '', name: '', class: '', semester: '', teacher: null }
   );
   // Separate state for type to avoid any closure / shadowing issues
   const [courseType, setCourseType] = useState<'compulsory' | 'elective'>(course?.type ?? 'compulsory');
@@ -98,9 +106,22 @@ function CourseModal({ mode, course, backendClasses, backendTeachers, onClose, o
                   </select>
                 </div>
               </div>
-              <div>
-                <label className={labelCls}>Course Name</label>
-                <input className={inputCls} placeholder="e.g. Algorithm Design" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>Course Name</label>
+                  <input className={inputCls} placeholder="e.g. Algorithm Design" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+                </div>
+                <div>
+                  <label className={labelCls}>Semester</label>
+                  <select className={inputCls} value={form.semester} onChange={e => setForm(f => ({ ...f, semester: e.target.value }))}>
+                    <option value="">— Select Semester —</option>
+                    {backendSemesters.map(s => (
+                      <option key={s._id || s.id} value={s._id || s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               {/* Course type toggle */}
               <div>
@@ -207,6 +228,7 @@ export default function CoursesPage() {
   const { mutate: deleteCourseMutate, isPending: isDeleting } = useDeleteCourse();
   const { data: fetchedClassesData } = useGetClasses();
   const { data: fetchedTeachersData } = useGetTeachers();
+  const { data: fetchedSemestersData } = useSemesters();
 
   const backendClasses = useMemo(() => {
     if (!fetchedClassesData) return [];
@@ -217,6 +239,11 @@ export default function CoursesPage() {
     if (!fetchedTeachersData) return [];
     return Array.isArray(fetchedTeachersData) ? fetchedTeachersData : (fetchedTeachersData.data || []);
   }, [fetchedTeachersData]);
+
+  const backendSemesters = useMemo(() => {
+    if (!fetchedSemestersData) return [];
+    return Array.isArray(fetchedSemestersData) ? fetchedSemestersData : ((fetchedSemestersData as any).data || []);
+  }, [fetchedSemestersData]);
   
   const courses: Course[] = useMemo(() => {
     if (!fetchedCourses) return [];
@@ -245,6 +272,7 @@ export default function CoursesPage() {
       return old;
     });
   };
+  
 
   /* CRUD handlers */
   const handleSave = (data: Omit<Course, '_id'>) => {
@@ -415,6 +443,7 @@ export default function CoursesPage() {
           course={modal.course}
           backendClasses={backendClasses}
           backendTeachers={backendTeachers}
+          backendSemesters={backendSemesters}
           onClose={() => setModal(null)}
           onSave={handleSave}
           onAssign={handleAssign}

@@ -23,6 +23,7 @@ export interface Course {
   code: string;
   name: string;
   class: string;
+  semester: string;
   type: 'compulsory' | 'elective';
   teacher?: string | null;
 }
