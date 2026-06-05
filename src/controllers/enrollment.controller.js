@@ -129,6 +129,21 @@ class enrollmentController {
       next(error)
     }
   }
+
+  getStudentsWithAttendance = async (req, res, next) => {
+    try {
+      const { courseId } = req.params
+      const students = await this.enrollmentService.getStudentsWithAttendance(courseId)
+      res.status(200).json({
+        success: true,
+        message: 'Students with attendance fetched successfully',
+        data: students,
+        count: students.length
+      })
+    } catch (error) {
+      next(error)
+    }
+  }
 }
 
 export default new enrollmentController()

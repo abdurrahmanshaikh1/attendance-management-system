@@ -9,6 +9,9 @@ router.use(authMiddleware);
 // Enroll student to class/course
 router.post("/", enrollmentController.enrollStudent);
 
+// Get enrolled students with overall attendance for a course (must come before /course/:courseId)
+router.get("/course/:courseId/attendance", enrollmentController.getStudentsWithAttendance);
+
 // Get enrolled students by course
 router.get("/course/:courseId", enrollmentController.getEnrolledStudents);
 

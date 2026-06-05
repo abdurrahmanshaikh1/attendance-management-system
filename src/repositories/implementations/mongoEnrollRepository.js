@@ -40,7 +40,7 @@ class mongoEnrollRepository extends IEnrollRepository {
       const enrollments = await enrollmentModel.aggregate([
         {
           $match: {
-            course: courseId ? mongoose.Types.ObjectId(courseId) : null,
+            course: courseId,
             status: 'active'
           }
         },

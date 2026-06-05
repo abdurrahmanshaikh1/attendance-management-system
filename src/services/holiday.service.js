@@ -7,15 +7,16 @@ class holidayService {
     this.holidayRepository = new mongoHolidayRepository()
   }
 
-  async createHoliday ({ name, date, semesterId, type, managerId }) {
-    const semester = await semesterModel.findById(semesterId)
-    if (!semester) throw new Error('Semester not found')
+  async createHoliday ({ name, date, semester, type, managerId }) {
+    console.log(semester, 'semesterId')
+    const semesters = await semesterModel.findById(semester)
+    if (!semesters) throw new Error('Semester not found')
 
     return await this.holidayRepository.create({
       name,
       date,
       type,
-      semester: semesterId,
+      semester: semesters._id,
       createdBy: managerId
     })
   }

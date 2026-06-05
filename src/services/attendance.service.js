@@ -2,6 +2,8 @@ import { AppError } from '../utils/errors.js'
 import MongoAttendanceRecordRepository from '../repositories/implementations/mongoAttendanceRecordRepository.js'
 import MongoAttendanceSessionRepository from '../repositories/implementations/mongoAttendanceSessionRepository.js'
 import MongoUserRepository from '../repositories/implementations/mongoUserRepository.js'
+import { calculateDistance , calcAttendancePercent} from '../utils/attendanceHelper.js'
+import { verifyFace } from '../utils/verifyFace.js'
 
 class AttendanceService {
   constructor () {

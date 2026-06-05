@@ -9,16 +9,25 @@ router.use(authMiddleware);
 // Lecture Repository routes
 router.post("/bulk", lectureController.bulkCreateLectures);
 router.post("/create", lectureController.create);
-router.get("/teacher/today", lectureController.getTodayLectures);
-router.get("/teacher/week", lectureController.getWeekLectures);
-router.get("/:id", lectureController.getLectureById);
 router.get("/:id/with-class", lectureController.getLectureWithClass);
 router.get("/teacher/:teacherId/:lectureId", lectureController.getLectureByTeacherAndId);
 router.get("/teacher/:teacherId/:lectureId/scheduled", lectureController.getScheduledLecture);
 router.get("/course/:courseId/completed", lectureController.getCompletedLectures);
-router.patch("/:id/topic", lectureController.updateTopic);
 router.patch("/:id/status", lectureController.updateStatus);
 router.patch("/:id/cancel", lectureController.cancelLecture);
+
+// -------------------------------------- //
+
+router.get("/teacher/today", lectureController.getTodayLectures);
+router.get("/teacher/week", lectureController.getWeekLectures);
+router.patch("/:id/topic", lectureController.updateTopic);
+router.get("/:id", lectureController.getLectureById);
+
+
+
+
+
+
 
 // LectureRequest routes
 router.post("/request", lectureController.createLectureRequest);

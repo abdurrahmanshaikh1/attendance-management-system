@@ -1,9 +1,13 @@
 import mongoEnrollRepository from '../repositories/implementations/mongoEnrollRepository.js'
+import mongoLectureRepository from '../repositories/implementations/mongoLectureRepository.js'
+import MongoAttendanceRecordRepository from '../repositories/implementations/mongoAttendanceRecordRepository.js'
 import { AppError } from '../utils/errors.js'
 
 class enrollmentService {
   constructor() {
     this.mongoEnrollRepository = new mongoEnrollRepository()
+    this.lectureRepo = new mongoLectureRepository()
+    this.recordRepo = new MongoAttendanceRecordRepository()
   }
 
   async enrollStudent(enrollmentData) {
@@ -98,6 +102,51 @@ class enrollmentService {
       const enrollments = await this.mongoEnrollRepository.getEnrollmentsByClass(classId)
 
       return enrollments
+    } catch (error) {
+      throw error
+    }
+  }
+
+  /**
+   * Get all students enrolled in a course with their overall attendance %
+   * for that course (based on completed lectures).
+   */
+  async getStudentsWithAttendance(courseId) {
+    try {
+      if (!courseId) throw new AppError('Course ID is required', 400)
+
+      // 1. Get all active enrollments for this course
+      const enrollments = await this.mongoEnrollRepository.getEnrolledStudents(courseId)
+
+      // 2. Get all completed lectures for this course
+      const completedLectures = await this.lectureRepo.findCompletedByCourse(courseId)
+      const lectureIds = completedLectures.map(l => l._id)
+      const totalLectures = completedLectures.length
+
+      // 3. For each student, compute attendance %
+      const students = await Promise.all(
+        enrollments.map(async (enrollment) => {
+          const studentId = enrollment.student?._id
+          const present = studentId
+            ? await this.recordRepo.countPresent(lectureIds, studentId)
+            : 0
+          const percentage = totalLectures > 0
+            ? Math.round((present / totalLectures) * 100)
+            : null
+          return {
+            enrollmentId: enrollment._id,
+            student: enrollment.student,
+            class: enrollment.class,
+            status: enrollment.status,
+            present,
+            totalLectures,
+            attendancePercentage: percentage,
+            isDefaulter: percentage !== null && percentage < 75,
+          }
+        })
+      )
+
+      return students
     } catch (error) {
       throw error
     }

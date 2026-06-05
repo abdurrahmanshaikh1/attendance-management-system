@@ -37,7 +37,7 @@ class lectureController {
     }
   }
 
-  reviewRequest = async(req, res) =>{
+  reviewRequest = async (req, res) => {
     try {
       const result = await managerService.reviewRequest(
         req.params.id,
@@ -65,7 +65,7 @@ class lectureController {
 
   getLectureRequestsByTeacher = async (req, res, next) => {
     try {
-      const teacherId = req.userId;
+      const teacherId = req.userId
       const requests = await this.lectureService.getLectureRequestsByTeacher(
         teacherId
       )
@@ -141,50 +141,7 @@ class lectureController {
     }
   }
 
-  getTodayLectures = async (req, res, next) => {
-    try {
-      const teacherId = req.userId
-      const lectures = await this.lectureService.getTodayLecturesByTeacher(
-        teacherId
-      )
-      res.status(200).json({
-        success: true,
-        data: lectures,
-        count: lectures.length
-      })
-    } catch (error) {
-      next(error)
-    }
-  }
 
-  getWeekLectures = async (req, res, next) => {
-    try {
-      const teacherId = req.userId
-      const lectures = await this.lectureService.getWeekLecturesByTeacher(
-        teacherId
-      )
-      res.status(200).json({
-        success: true,
-        data: lectures,
-        count: lectures.length
-      })
-    } catch (error) {
-      next(error)
-    }
-  }
-
-  getLectureById = async (req, res, next) => {
-    try {
-      const { id } = req.params
-      const lecture = await this.lectureService.getLectureById(id)
-      res.status(200).json({
-        success: true,
-        data: lecture
-      })
-    } catch (error) {
-      next(error)
-    }
-  }
 
   getLectureWithClass = async (req, res, next) => {
     try {
@@ -248,27 +205,6 @@ class lectureController {
     }
   }
 
-  updateTopic = async (req, res, next) => {
-    try {
-      const { id } = req.params
-      const { topic } = req.body
-      if (!topic) {
-        return res.status(400).json({
-          success: false,
-          message: 'topic is required'
-        })
-      }
-      const lecture = await this.lectureService.updateLectureTopic(id, topic)
-      res.status(200).json({
-        success: true,
-        data: lecture,
-        message: 'Topic updated successfully'
-      })
-    } catch (error) {
-      next(error)
-    }
-  }
-
   updateStatus = async (req, res, next) => {
     try {
       const { id } = req.params
@@ -322,6 +258,74 @@ class lectureController {
         success: true,
         data: lecture,
         message: 'Lecture created successfully'
+      })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  // This method is for testing bulk creation of lectures //
+
+  getTodayLectures = async (req, res, next) => {
+    try {
+      const teacherId = req.userId
+      const lectures = await this.lectureService.getTodayLecturesByTeacher(
+        teacherId
+      )
+      res.status(200).json({
+        success: true,
+        data: lectures,
+        count: lectures.length
+      })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  getWeekLectures = async (req, res, next) => {
+    try {
+      const teacherId = req.userId
+      const lectures = await this.lectureService.getWeekLecturesByTeacher(
+        teacherId
+      )
+      res.status(200).json({
+        success: true,
+        data: lectures,
+        count: lectures.length
+      })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  updateTopic = async (req, res, next) => {
+    try {
+      const { id } = req.params
+      const { topic } = req.body
+      if (!topic) {
+        return res.status(400).json({
+          success: false,
+          message: 'topic is required'
+        })
+      }
+      const lecture = await this.lectureService.updateLectureTopic(id, topic)
+      res.status(200).json({
+        success: true,
+        data: lecture,
+        message: 'Topic updated successfully'
+      })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+    getLectureById = async (req, res, next) => {
+    try {
+      const { id } = req.params
+      const lecture = await this.lectureService.getLectureById(id)
+      res.status(200).json({
+        success: true,
+        data: lecture
       })
     } catch (error) {
       next(error)
