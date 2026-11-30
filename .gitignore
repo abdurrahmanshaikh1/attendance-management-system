@@ -1,2 +1,13 @@
-.env
-node_modules/
+# Local or deploy-time environment and credentials
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+client_secret*.json
+.npmrc
+.vercel/
+
+# Local project report
+/Abdur_Rahman_Project_Report.pdf

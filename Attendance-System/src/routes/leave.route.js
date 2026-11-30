@@ -1,0 +1,11 @@
+import express from "express";
+import {authMiddleware,requireRole} from "../middlewares/authMiddleware..js";
+import {leaveModel} from "../models/leave.model.js";
+import {findAccount} from "../services/sessionAuth.service.js";
+import {AppError} from "../utils/errors.js";
+const router=express.Router();router.use(authMiddleware,requireRole("manager","teacher","student"));
+router.get("/",async(req,res)=>res.json({data:await leaveModel.find(req.role==="manager"?{}:{applicant:req.userId}).populate("applicant","firstName lastName email").sort({createdAt:-1}).limit(200)}));
+router.post("/",async(req,res)=>{const applicant=req.role==="manager"&&req.body.applicant?req.body.applicant:req.userId;const account=await findAccount(applicant);if(!["teacher","student"].includes(account?.roleId?.name))throw new AppError("Select a teacher or student.",400);const {reason}=req.body;const startDate=new Date(req.body.startDate),endDate=new Date(req.body.endDate);if(typeof reason!=="string"||reason.trim().length<5||!Number.isFinite(+startDate)||!Number.isFinite(+endDate)||endDate<startDate||endDate-startDate>90*86400000)throw new AppError("Enter a reason and a valid leave range of up to 90 days.",400);if(await leaveModel.exists({applicant,status:{$ne:"rejected"},startDate:{$lte:endDate},endDate:{$gte:startDate}}))throw new AppError("An overlapping leave request exists.",409);res.status(201).json({data:await leaveModel.create({applicant,startDate,endDate,reason:reason.trim()})});});
+router.patch("/:id",requireRole("manager"),async(req,res)=>{const {status,reason}=req.body;if(!["approved","rejected"].includes(status)||typeof reason!=="string"||reason.trim().length<3)throw new AppError("Choose a decision and provide a reason.",400);const data=await leaveModel.findOneAndUpdate({_id:req.params.id,status:"pending"},{status,reviewReason:reason.trim().slice(0,1000),reviewedBy:req.userId},{returnDocument:"after",runValidators:true});if(!data)throw new AppError("Pending request not found.",404);res.json({data});});
+router.delete("/:id",async(req,res)=>{const filter={_id:req.params.id,status:"pending",...(req.role==="manager"?{}:{applicant:req.userId})};if(!await leaveModel.findOneAndDelete(filter))throw new AppError("Only pending requests can be withdrawn.",409);res.json({success:true});});
+export default router;

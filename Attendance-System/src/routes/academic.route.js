@@ -1,0 +1,16 @@
+import express from "express";
+import {authMiddleware,requireRole} from "../middlewares/authMiddleware..js";
+import {academicCourseModel} from "../models/academicCourse.model.js";
+import {semesterModel} from "../models/semester.model.js";
+import {classModel} from "../models/class.model.js";
+import {semesterFields,protectSemesterChange} from "../services/academic.service.js";
+import {AppError} from "../utils/errors.js";
+const router=express.Router();
+router.use(authMiddleware,requireRole("manager"));
+router.get("/courses",async(req,res)=>res.json({data:await academicCourseModel.find().sort({name:1})}));
+router.post("/courses",async(req,res)=>{const {name,code,description}=req.body;res.status(201).json({data:await academicCourseModel.create({name,code,description,createdBy:req.userId})});});
+router.patch("/courses/:id",async(req,res)=>{const fields=Object.fromEntries(["name","code","description"].filter(k=>req.body[k]!==undefined).map(k=>[k,req.body[k]]));const data=await academicCourseModel.findByIdAndUpdate(req.params.id,fields,{returnDocument:"after",runValidators:true});if(!data)throw new AppError("Course not found.",404);res.json({data});});
+router.delete("/courses/:id",async(req,res)=>{if(await semesterModel.exists({course:req.params.id})||await classModel.exists({course:req.params.id}))throw new AppError("Remove dependent semesters and classes first.",409);if(!await academicCourseModel.findByIdAndDelete(req.params.id))throw new AppError("Course not found.",404);res.json({success:true});});
+router.patch("/semesters/:id",async(req,res)=>{const old=await semesterModel.findById(req.params.id);if(!old)throw new AppError("Semester not found.",404);const fields=await semesterFields({...old.toObject(),...req.body});if(String(old.course)!==String(fields.course)||+old.startDate!==+fields.startDate||+old.endDate!==+fields.endDate)await protectSemesterChange(old._id);res.json({data:await semesterModel.findByIdAndUpdate(old._id,fields,{returnDocument:"after",runValidators:true})});});
+router.delete("/semesters/:id",async(req,res)=>{await protectSemesterChange(req.params.id);if(!await semesterModel.findByIdAndDelete(req.params.id))throw new AppError("Semester not found.",404);res.json({success:true});});
+export default router;
