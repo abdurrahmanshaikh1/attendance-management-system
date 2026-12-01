@@ -5,7 +5,7 @@ The Express API and Next.js frontend use MongoDB for academic data and Redis for
 ## Run locally
 
 1. Start MongoDB on port 27017 and Redis on port 6379.
-2. In `Attendance-System`, copy `.env.example` to `.env` if needed. Set distinct, randomly generated JWT secrets, then run `npm ci` and `npm start`. The API defaults to port 5000.
+2. In `Attendance-System`, create a local `.env` if needed. Set `MONGO_URI` to your development database and use distinct, randomly generated `JWT_SECRET` and `REFRESH_SECRET` values, then run `npm ci` and `npm start`. The API defaults to port 5000.
 3. In `Attendance-System-Frontend`, run `npm ci` and `npm run dev`. Open [the local app](http://localhost:3000). Set `API_BASE_URL` in the frontend environment when the API runs at a different URL.
 
 The frontend proxies API requests through the site origin. Set backend `FRONTEND_URL` to the origin users open in their browsers. Use HTTPS for a deployed frontend so browsers permit camera access and accept secure session cookies.

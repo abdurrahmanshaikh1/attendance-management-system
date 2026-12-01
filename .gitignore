@@ -1,6 +1,5 @@
 # Local or deploy-time environment and credentials
 .env*
-!.env.example
 *.pem
 *.key
 *.p12
