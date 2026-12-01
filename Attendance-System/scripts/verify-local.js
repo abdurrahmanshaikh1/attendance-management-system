@@ -46,6 +46,8 @@ const { attendanceSessionModel } = await import("../src/models/session.model.js"
 const { attendanceRecordModel } = await import("../src/models/attendance.model.js");
 const { lectureModel } = await import("../src/models/lecture.model.js");
 const { enrollmentModel } = await import("../src/models/enrollment.model.js");
+const { default: AuthorizedMember } = await import("../src/models/authorizedMember.model.js");
+const { emailVerificationToken } = await import("../src/services/sessionAuth.service.js");
 const { verifyFace } = await import("../src/utils/verifyFace.js");
 const { getEmailQueue } = await import("../src/queues/emailQueue.js");
 const { startEmailWorker } = await import("../src/workers/emailWorker.js");
@@ -324,6 +326,308 @@ try {
   await assert.rejects(verifyFace(createCanvas(320, 240).toDataURL("image/png"), new Array(128).fill(0)),
     { message: "Keep exactly one face in the camera frame." });
   console.log("PASS academic setup, QR rules, face model inference, manual attendance, history and reports");
+
+  const membersUrl = "/api/authorized-members";
+  const claimUrl = "/api/auth/claim-authorized";
+  const studentEmail = `member-student-${suffix}@example.test`;
+  const recoveryEmail = `member-recovery-${suffix}@example.test`;
+  const teacherEmail = `member-teacher-${suffix}@example.test`;
+  const inactiveEmail = `member-inactive-${suffix}@example.test`;
+  const studentBatch = {
+    role: "student", classId: classroom._id,
+    emails: ` ${studentEmail.toUpperCase()};${recoveryEmail},${studentEmail}\ninvalid\n${invite.email} `,
+  };
+  await request("GET", `${membersUrl}?role=student`, 401);
+  await request("GET", `${membersUrl}?role=student`, 403, "student");
+  await request("POST", `${membersUrl}/confirm`, 403, "teacher", studentBatch);
+  await request("POST", `${membersUrl}/preview`, 400, "manager", { ...studentBatch, classId: "invalid" });
+  await request("POST", `${membersUrl}/preview`, 400, "manager", { ...studentBatch, role: "teacher" });
+  const preview = await request("POST", `${membersUrl}/preview`, 200, "manager", studentBatch);
+  assert.deepEqual(preview.rows.map((row) => row.status), ["valid", "valid", "duplicate", "invalid", "already_registered"]);
+  assert.equal(await AuthorizedMember.countDocuments(), 0);
+  const saved = await request("POST", `${membersUrl}/confirm`, 200, "manager", studentBatch);
+  assert.equal(saved.counts.saved, 2);
+  const repeat = await request("POST", `${membersUrl}/confirm`, 200, "manager", studentBatch);
+  assert.equal(repeat.counts.already_authorized, 2);
+  const teacherBatch = { role: "teacher", emails: `${teacherEmail};${inactiveEmail},${studentEmail}` };
+  const teachersSaved = await request("POST", `${membersUrl}/confirm`, 200, "manager", teacherBatch);
+  assert.equal(teachersSaved.counts.saved, 2);
+  assert.equal(teachersSaved.counts.conflict, 1);
+  assert.equal(await AuthorizedMember.countDocuments({ normalizedEmail: studentEmail }), 1);
+  await assert.rejects(AuthorizedMember.create({
+    normalizedEmail: studentEmail, role: "teacher", createdBy: identities.manager, updatedBy: identities.manager,
+  }), { code: 11000 });
+  const sampleBatch = Array.from({ length: 105 }, (_, index) => `bulk-${index}-${suffix}@example.test`).join(";");
+  assert.equal((await request("POST", `${membersUrl}/confirm`, 200, "manager", { role: "teacher", emails: sampleBatch })).counts.saved, 105);
+  const page = await request("GET", `${membersUrl}?role=teacher&search=bulk-&page=2`, 200, "manager");
+  assert.equal(page.total, 105);
+  assert.equal(page.data.length, 20);
+  const pending = await request("GET", `${membersUrl}?role=student&search=${encodeURIComponent(studentEmail)}`, 200, "manager");
+  assert.equal(pending.data[0].classId._id, classroom._id);
+  const { data: newClass } = await request("POST", "/api/class/create", 201, "manager", {
+    course: program._id, semester: semester._id, name: "Membership classroom", section: "B",
+    latitude: 23.25, longitude: 77.4, radius: 100,
+  });
+  await request("PATCH", `${membersUrl}/${pending.data[0]._id}`, 200, "manager", { classId: newClass._id });
+  console.log("PASS Manager-only bulk preview, validation, duplicates, conflicts, pagination, and class edits");
+
+  verificationWorker = startEmailWorker();
+  await verificationWorker.waitUntilReady();
+  function latestVerificationToken(email) {
+    const message = verificationMessages.findLast((entry) => entry.to[0].email === email);
+    const link = new URL(message.textContent.trim().split(/\s+/).at(-1));
+    return decodeURIComponent(link.pathname.split("/").at(-1));
+  }
+  async function registerForClaim(email) {
+    const sent = once(verificationWorker, "completed", { signal: AbortSignal.timeout(15000) });
+    sent.catch(() => {});
+    const response = await request("POST", "/api/auth/register", 201, undefined, {
+      firstName: "Claim", lastName: "Verification", email, phoneNumber: email, password, faceDescriptor: descriptor,
+    });
+    assert.equal(response.claimAvailable, undefined);
+    assert.equal(response.data.user.role, null);
+    assert.equal(response.data.user.isVerified, false);
+    await sent;
+    return { id: response.data.user._id, token: latestVerificationToken(email) };
+  }
+  const studentClaim = await registerForClaim(studentEmail);
+  const freshPassword = randomBytes(21).toString("base64url");
+  await request("POST", claimUrl, 409, undefined, { token: studentClaim.token, newPassword: freshPassword });
+  assert.equal((await request("POST", "/api/auth/verify", 200, undefined, { token: studentClaim.token })).claimAvailable, true);
+  const beforeClaim = await request("POST", "/api/auth/login", 200, "studentClaim", { email: studentEmail, password });
+  assert.equal(beforeClaim.data.user.role, null);
+  await request("GET", "/api/course/mycourses", 403, "studentClaim");
+  await request("POST", claimUrl, 400, undefined, { token: studentClaim.token, newPassword: password });
+  assert.equal(await enrollmentModel.countDocuments({ student: studentClaim.id }), 0);
+
+  const contenders = [freshPassword, randomBytes(21).toString("base64url")];
+  const races = await Promise.all(contenders.map((newPassword) => fetch(base + claimUrl, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: studentClaim.token, newPassword }),
+  })));
+  assert.deepEqual(races.map((response) => response.status).sort(), [200, 409]);
+  const winner = contenders[races.findIndex((response) => response.status === 200)];
+  await request("POST", claimUrl, 200, undefined, { token: studentClaim.token, newPassword: winner });
+  await request("POST", claimUrl, 409, undefined, { token: studentClaim.token, newPassword: randomBytes(21).toString("base64url") });
+  await request("GET", "/api/auth/me", 401, "studentClaim");
+  await request("POST", "/api/auth/refresh", 401, "studentClaim");
+  await request("POST", "/api/auth/login", 401, undefined, { email: studentEmail, password });
+  assert.equal((await request("POST", "/api/auth/login", 200, "studentClaim", { email: studentEmail, password: winner })).data.user.role.name, "student");
+  const assigned = await enrollmentModel.find({ student: studentClaim.id }).lean();
+  assert.equal(assigned.length, 1);
+  assert.equal(String(assigned[0].class), newClass._id);
+  assert.equal(assigned[0].course, null);
+  assert.equal(assigned[0].status, "active");
+  assert.equal(String((await AuthorizedMember.findOne({ normalizedEmail: studentEmail })).claimedUserId), studentClaim.id);
+  await request("PATCH", `${membersUrl}/${pending.data[0]._id}`, 409, "manager", { state: "inactive" });
+  assert.deepEqual((await User.findById(studentClaim.id).lean()).faceDescriptor, descriptor);
+  console.log("PASS Student claim requires fresh credentials, revokes old sessions, and enrolls exactly once under concurrency");
+
+  const recovery = await registerForClaim(recoveryEmail);
+  await request("POST", "/api/auth/verify", 200, undefined, { token: recovery.token });
+  const oldEnrollment = await enrollmentModel.create({ student: recovery.id, class: classroom._id, status: "dropped" });
+  await request("POST", claimUrl, 409, undefined, { token: recovery.token, newPassword: freshPassword });
+  assert.equal((await User.findById(recovery.id)).roleId, undefined);
+  await request("PUT", `/api/enrollment/${oldEnrollment._id}`, 200, "manager", { status: "active" });
+  const reserveEnrollment = enrollmentModel.updateOne;
+  const reserving = Promise.withResolvers();
+  const continueReservation = Promise.withResolvers();
+  enrollmentModel.updateOne = function (filter, changes, ...options) {
+    if (!changes.$set?.membershipAuthorizationId) return reserveEnrollment.call(this, filter, changes, ...options);
+    reserving.resolve();
+    return continueReservation.promise.then(() => reserveEnrollment.call(this, filter, changes, ...options));
+  };
+  const interruptedClaim = request("POST", claimUrl, 409, undefined, { token: recovery.token, newPassword: freshPassword });
+  try {
+    await Promise.race([reserving.promise, interruptedClaim.then(() => assert.fail("Claim did not reach the enrollment barrier"))]);
+    await request("DELETE", `/api/enrollment/${oldEnrollment._id}`, 200, "manager");
+  } finally {
+    continueReservation.resolve();
+    enrollmentModel.updateOne = reserveEnrollment;
+    await interruptedClaim;
+  }
+  assert.equal((await User.findById(recovery.id)).roleId, undefined);
+  await request("POST", claimUrl, 200, undefined, { token: recovery.token, newPassword: freshPassword });
+  assert.equal(await enrollmentModel.countDocuments({ student: recovery.id }), 1);
+
+  const instructor = await registerForClaim(teacherEmail);
+  await request("POST", "/api/auth/verify", 200, undefined, { token: instructor.token });
+  assert.equal((await User.findById(instructor.id)).roleId, undefined);
+  const updateMember = AuthorizedMember.updateOne;
+  try {
+    AuthorizedMember.updateOne = function (filter, changes, ...options) {
+      if (changes.$set?.claimedUserId) throw new Error("Simulated claim completion write failure");
+      return updateMember.call(this, filter, changes, ...options);
+    };
+    await request("POST", claimUrl, 500, undefined, { token: instructor.token, newPassword: freshPassword });
+  } finally {
+    AuthorizedMember.updateOne = updateMember;
+  }
+  const applied = await User.findById(instructor.id).select("+password");
+  assert.equal(applied.credentialVersion, 1);
+  await request("PUT", `/api/auth/${instructor.id}/role`, 409, "manager", { roleId: "student" });
+  await request("POST", claimUrl, 200, undefined, { token: instructor.token, newPassword: freshPassword });
+  const retried = await User.findById(instructor.id).select("+password");
+  assert.equal(retried.password, applied.password);
+  assert.equal(retried.credentialVersion, 1);
+  assert.equal((await request("POST", "/api/auth/login", 200, "teacherClaim", {
+    email: teacherEmail, password: freshPassword,
+  })).data.user.role.name, "teacher");
+  assert.equal((await request("GET", "/api/course/teacher", 200, "teacherClaim")).data.length, 0);
+  assert.equal(await enrollmentModel.countDocuments({ student: instructor.id }), 0);
+
+  const inactive = await registerForClaim(inactiveEmail);
+  await request("POST", "/api/auth/verify", 200, undefined, { token: inactive.token });
+  const inactiveMember = await AuthorizedMember.findOne({ normalizedEmail: inactiveEmail });
+  await request("PATCH", `${membersUrl}/${inactiveMember._id}`, 200, "manager", { state: "inactive" });
+  await request("POST", claimUrl, 409, undefined, { token: inactive.token, newPassword: freshPassword });
+  assert.equal((await User.findById(inactive.id)).roleId, undefined);
+  await request("PATCH", `${membersUrl}/${inactiveMember._id}`, 200, "manager", { state: "active" });
+  await request("POST", claimUrl, 200, undefined, { token: inactive.token, newPassword: freshPassword });
+
+  const existingAccount = await User.findOne({ email: invite.email }).select("+password").lean();
+  await AuthorizedMember.create({
+    role: "teacher", normalizedEmail: invite.email, createdBy: identities.manager, updatedBy: identities.manager,
+  });
+  const existingToken = emailVerificationToken(existingAccount);
+  assert.equal((await request("POST", "/api/auth/verify", 200, undefined, { token: existingToken })).claimAvailable, undefined);
+  await request("POST", claimUrl, 409, undefined, { token: existingToken, newPassword: freshPassword });
+  const unchanged = await User.findById(existingAccount._id).select("+password").lean();
+  assert.equal(unchanged.password, existingAccount.password);
+  assert.equal(String(unchanged.roleId), String(existingAccount.roleId));
+  assert.deepEqual(unchanged.faceDescriptor, existingAccount.faceDescriptor);
+  console.log("PASS Teacher claims, deactivation/reactivation, inactive enrollment recovery, and existing-account protections");
+
+  const existingBatch = { role: "student", classId: classroom._id, emails: additionalTeacher.email };
+  const existingReview = await request("POST", `${membersUrl}/preview`, 200, "manager", existingBatch);
+  assert.equal(existingReview.rows[0].account.id, String(additionalTeacher._id));
+  assert.equal(existingReview.rows[0].account.role, "teacher");
+  assert.equal((await request("POST", `${membersUrl}/confirm`, 200, "manager", existingBatch)).counts.saved, 0);
+  const staleEmail = `stale-review-${suffix}@example.test`;
+  assert.equal((await request("POST", `${membersUrl}/confirm`, 200, "manager", {
+    ...existingBatch, emails: staleEmail, approvedAccounts: [{ email: staleEmail, userId: String(additionalTeacher._id) }],
+  })).counts.conflict, 1);
+  assert.equal(await AuthorizedMember.exists({ normalizedEmail: staleEmail }), null);
+  const original = await User.findById(additionalTeacher._id).select("+password").lean();
+  assert.equal((await request("POST", `${membersUrl}/confirm`, 200, "manager", {
+    ...existingBatch, approvedAccounts: [{ email: original.email, userId: String(additionalTeacher._id) }],
+  })).counts.saved, 1);
+  assert.deepEqual(await User.findById(original._id).select("+password").lean(), original);
+  assert.equal(await enrollmentModel.countDocuments({ student: original._id }), 0);
+  const approval = await AuthorizedMember.findOne({ normalizedEmail: original.email });
+  assert.equal(String(approval.approvedUserId), String(original._id));
+  assert.equal((await request("POST", "/api/auth/verify", 200, undefined, {
+    token: emailVerificationToken(original),
+  })).claimAvailable, undefined);
+
+  async function resendClaimLink(user) {
+    const sent = once(verificationWorker, "completed", { signal: AbortSignal.timeout(15000) });
+    sent.catch(() => {});
+    await request("POST", "/api/auth/resend-verification", 200, undefined, { email: user.email, password });
+    await sent;
+    return latestVerificationToken(user.email);
+  }
+  const approvedToken = await resendClaimLink(original);
+  assert.deepEqual(await request("POST", "/api/auth/verify", 200, undefined, { token: approvedToken }), {
+    success: true, claimAvailable: true, requiresCurrentPassword: true,
+  });
+  const existingClaim = { token: approvedToken, newPassword: freshPassword, currentPassword: password };
+  await request("POST", claimUrl, 401, undefined, { ...existingClaim, currentPassword: undefined });
+  assert.equal((await User.findById(original._id).select("+password")).password, original.password);
+
+  const updateUser = User.updateOne;
+  const paused = Promise.withResolvers();
+  const proceed = Promise.withResolvers();
+  User.updateOne = function (filter, changes, ...options) {
+    if (!changes.$set?.["membershipClaim.appliedAt"]) return updateUser.call(this, filter, changes, ...options);
+    paused.resolve();
+    return proceed.promise.then(() => updateUser.call(this, filter, changes, ...options));
+  };
+  const claiming = request("POST", claimUrl, 200, undefined, existingClaim);
+  try {
+    await Promise.race([paused.promise, claiming.then(() => assert.fail("Claim did not reach the role write barrier"))]);
+    const reserved = await AuthorizedMember.findById(approval._id);
+    assert.equal(String(reserved.claimingUserId), String(original._id));
+    assert.equal(reserved.claimedUserId, undefined);
+    const enrollment = await enrollmentModel.findOne({ student: original._id, class: classroom._id });
+    assert.equal(enrollment.status, "active");
+    await request("PUT", `/api/auth/${original._id}/role`, 409, "manager", { roleId: "manager" });
+    await request("DELETE", `/api/enrollment/${enrollment._id}`, 409, "manager");
+    await request("PUT", `/api/enrollment/${enrollment._id}`, 409, "manager", { status: "dropped" });
+    assert.equal(String((await User.findById(original._id)).roleId), String(original.roleId));
+  } finally {
+    proceed.resolve();
+    User.updateOne = updateUser;
+    await claiming;
+  }
+  assert.equal(String((await AuthorizedMember.findById(approval._id)).claimedUserId), String(original._id));
+  const approvedEnrollment = await enrollmentModel.findOne({ student: original._id, class: classroom._id });
+  assert.equal(approvedEnrollment.status, "active");
+  assert.equal(await enrollmentModel.countDocuments({ student: original._id, class: classroom._id }), 1);
+  await request("GET", "/api/auth/me", 401, "other");
+  assert.equal((await request("POST", "/api/auth/login", 200, "approvedClaim", {
+    email: original.email, password: freshPassword,
+  })).data.user.role.name, "student");
+  await request("PUT", `/api/enrollment/${approvedEnrollment._id}`, 200, "manager", { status: "dropped" });
+  await request("DELETE", `/api/enrollment/${approvedEnrollment._id}`, 200, "manager");
+  console.log("PASS Existing-account approval, mailbox and password proof, and Manager role and enrollment race guards");
+
+  const faceEmail = `legacy-face-${suffix}@example.test`;
+  await request("POST", `${membersUrl}/confirm`, 200, "manager", { ...existingBatch, emails: faceEmail });
+  const inactiveFaceGrant = await AuthorizedMember.findOne({ normalizedEmail: faceEmail });
+  await request("PATCH", `${membersUrl}/${inactiveFaceGrant._id}`, 200, "manager", { state: "inactive" });
+  const faceAccount = await User.create({
+    firstName: "Legacy", lastName: "Face", email: faceEmail,
+    phoneNumber: `test:legacy-face:${suffix}`, password, isVerified: true, faceDescriptor: descriptor,
+  });
+  assert.equal((await request("POST", `${membersUrl}/confirm`, 200, "manager", {
+    ...existingBatch, emails: faceEmail, approvedAccounts: [{ email: faceEmail, userId: String(faceAccount._id) }],
+  })).counts.saved, 1);
+  const reviewedFaceGrant = await AuthorizedMember.findById(inactiveFaceGrant._id);
+  assert.equal(reviewedFaceGrant.state, "inactive");
+  assert.equal(String(reviewedFaceGrant.approvedUserId), String(faceAccount._id));
+  await request("PATCH", `${membersUrl}/${inactiveFaceGrant._id}`, 200, "manager", { state: "active" });
+  const faceToken = await resendClaimLink(faceAccount);
+  const faceVerification = await request("POST", "/api/auth/verify", 200, undefined, { token: faceToken });
+  assert.match(faceVerification.claimBlocked, /ownership of the existing face enrollment/);
+  assert.equal(faceVerification.claimAvailable, undefined);
+  await request("POST", claimUrl, 409, undefined, { ...existingClaim, token: faceToken });
+  const faceUnchanged = await User.findById(faceAccount._id).select("+password").lean();
+  assert.equal(faceUnchanged.roleId, undefined);
+  assert.equal(faceUnchanged.password, faceAccount.password);
+  assert.deepEqual(faceUnchanged.faceDescriptor, descriptor);
+  assert.equal(await enrollmentModel.countDocuments({ student: faceAccount._id }), 0);
+  console.log("PASS Existing face descriptor blocks a reviewed claim without changing account data");
+
+  const abandonedEmail = `member-abandoned-${suffix}@example.test`;
+  await request("POST", `${membersUrl}/confirm`, 200, "manager", { role: "teacher", emails: abandonedEmail });
+  const abandoned = await registerForClaim(abandonedEmail);
+  await request("POST", "/api/auth/verify", 200, undefined, { token: abandoned.token });
+  try {
+    User.updateOne = function (filter, changes, ...options) {
+      if (changes.$set?.["membershipClaim.appliedAt"]) throw new Error("Simulated failure before membership role write");
+      return updateUser.call(this, filter, changes, ...options);
+    };
+    await request("POST", claimUrl, 500, undefined, { token: abandoned.token, newPassword: freshPassword });
+  } finally {
+    User.updateOne = updateUser;
+  }
+  const abandonedGrant = await AuthorizedMember.findOne({ normalizedEmail: abandonedEmail });
+  assert.equal(String(abandonedGrant.claimingUserId), abandoned.id);
+  assert.equal(abandonedGrant.claimedUserId, undefined);
+  await User.deleteOne({ _id: abandoned.id });
+  const replacement = await registerForClaim(abandonedEmail);
+  assert.notEqual(replacement.id, abandoned.id);
+  assert.equal((await request("POST", "/api/auth/verify", 200, undefined, { token: replacement.token })).claimAvailable, undefined);
+  await request("POST", claimUrl, 409, undefined, { token: replacement.token, newPassword: freshPassword });
+  const stillReserved = await AuthorizedMember.findById(abandonedGrant._id);
+  assert.equal(String(stillReserved.claimingUserId), abandoned.id);
+  assert.equal(stillReserved.claimedUserId, undefined);
+  assert.equal((await User.findById(replacement.id)).roleId, undefined);
+  console.log("PASS Abandoned reservation cannot transfer to a replacement account");
+
+  await verificationWorker.close();
+  verificationWorker = undefined;
 
   for (const role of Object.keys(accounts)) {
     const expired = cookies.get(role).get("token");

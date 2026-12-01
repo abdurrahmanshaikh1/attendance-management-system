@@ -1,23 +1,46 @@
 import { courseModel } from '../../models/course.model.js'
 import { enrollmentModel } from '../../models/enrollment.model.js'
+import AuthorizedMember from '../../models/authorizedMember.model.js'
 import { AppError } from '../../utils/errors.js'
 import IEnrollRepository from '../contracts/IEnrollRepository.js'
 
 class mongoEnrollRepository extends IEnrollRepository {
-  async enrollStudent(enrollmentData) {
+  async editableEnrollment(enrollmentId) {
+    const enrollment = await enrollmentModel.findById(enrollmentId).select('student +membershipAuthorizationId');
+    if (!enrollment) throw new AppError('Enrollment not found', 404);
+    const authorizationId = enrollment.membershipAuthorizationId;
+    if (authorizationId && !await AuthorizedMember.exists({
+      _id: authorizationId, claimingUserId: enrollment.student, claimedUserId: enrollment.student,
+    })) {
+      throw new AppError('This enrollment is reserved by a membership claim. Retry after the claim finishes.', 409);
+    }
+    return { _id: enrollmentId, membershipAuthorizationId: authorizationId ?? null };
+  }
+
+  async enrollStudent(enrollmentData, reuseActive = false) {
     try {
-      // Check for duplicate enrollment
-      const existingEnrollment = await enrollmentModel.findOne({
+      const identity = {
         student: enrollmentData.student,
         class: enrollmentData.class,
         course: enrollmentData.course || null
-      })
+      };
+      const existingEnrollment = await enrollmentModel.findOne(identity)
 
       if (existingEnrollment) {
+        if (reuseActive && existingEnrollment.status === "active") return existingEnrollment;
+        if (reuseActive) throw new AppError("The existing enrollment is inactive. Ask your manager to review it.", 409);
         throw new AppError('Student is already enrolled in this course/class', 400)
       }
 
-      const enrollment = await enrollmentModel.create(enrollmentData)
+      let enrollment;
+      try {
+        enrollment = await enrollmentModel.create(enrollmentData)
+      } catch (error) {
+        if (!reuseActive || error.code !== 11000) throw error;
+        enrollment = await enrollmentModel.findOne({ ...identity, status: "active" });
+        if (enrollment) return enrollment;
+        throw new AppError("The existing enrollment is inactive. Ask your manager to review it.", 409);
+      }
       
       if (!enrollment) {
         throw new AppError('Error in creating enrollment', 400)
@@ -76,14 +99,14 @@ class mongoEnrollRepository extends IEnrollRepository {
         throw new AppError('Invalid status value', 400)
       }
 
-      const updatedEnrollment = await enrollmentModel.findByIdAndUpdate(
-        enrollmentId,
+      const updatedEnrollment = await enrollmentModel.findOneAndUpdate(
+        await this.editableEnrollment(enrollmentId),
         { status },
         { returnDocument: "after" }
       )
 
       if (!updatedEnrollment) {
-        throw new AppError('Enrollment not found', 404)
+        throw new AppError('The enrollment changed. Reload and retry.', 409)
       }
 
       await updatedEnrollment.populate('student', 'firstName lastName email')
@@ -98,10 +121,10 @@ class mongoEnrollRepository extends IEnrollRepository {
 
   async deleteEnrollment(enrollmentId) {
     try {
-      const deletedEnrollment = await enrollmentModel.findByIdAndDelete(enrollmentId)
+      const deletedEnrollment = await enrollmentModel.findOneAndDelete(await this.editableEnrollment(enrollmentId))
 
       if (!deletedEnrollment) {
-        throw new AppError('Enrollment not found', 404)
+        throw new AppError('The enrollment changed. Reload and retry.', 409)
       }
 
       return deletedEnrollment

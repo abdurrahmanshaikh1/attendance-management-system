@@ -5,6 +5,8 @@ import { AppError } from '../utils/errors.js'
 import { classModel } from '../models/class.model.js'
 import { courseModel } from '../models/course.model.js'
 import { findAccount } from './sessionAuth.service.js'
+import User from '../models/user.model.js'
+import { enrollmentModel } from '../models/enrollment.model.js'
 
 class enrollmentService {
   constructor() {
@@ -13,7 +15,7 @@ class enrollmentService {
     this.recordRepo = new MongoAttendanceRecordRepository()
   }
 
-  async enrollStudent(enrollmentData) {
+  async enrollStudent(enrollmentData, membershipAuthorizationId) {
     try {
       // Validate required fields
       if (!enrollmentData.student) {
@@ -24,21 +26,36 @@ class enrollmentService {
         throw new AppError('Class ID is required', 400)
       }
 
-      const [student, classroom, course] = await Promise.all([
+      const [student, classroom, course, pendingClaim] = await Promise.all([
         findAccount(enrollmentData.student),
         classModel.exists({ _id: enrollmentData.class }),
         enrollmentData.course ? courseModel.findById(enrollmentData.course) : null,
+        membershipAuthorizationId && User.exists({
+          _id: enrollmentData.student, isVerified: true, isSample: { $ne: true },
+          "membershipClaim.authorizationId": membershipAuthorizationId, "membershipClaim.startedAt": { $ne: null },
+          "membershipClaim.appliedAt": null,
+        }),
       ]);
-      if (student?.roleId?.name !== "student" || !classroom ||
+      if (membershipAuthorizationId && !pendingClaim) throw new AppError("The membership claim changed. Retry the verification link.", 409);
+      if ((!pendingClaim && student?.roleId?.name !== "student") || !classroom ||
           (enrollmentData.course && String(course?.class) !== String(classroom._id))) {
         throw new AppError("Choose a student and a course that belongs to the selected class.", 400);
       }
-      const enrollment = await this.mongoEnrollRepository.enrollStudent(enrollmentData)
+      const enrollment = await this.mongoEnrollRepository.enrollStudent(enrollmentData, Boolean(membershipAuthorizationId))
 
       return enrollment
     } catch (error) {
       throw error
     }
+  }
+
+  async prepareMembershipEnrollment(data, authorizationId) {
+    const enrollment = await this.enrollStudent(data, authorizationId);
+    const reserved = await enrollmentModel.updateOne({
+      _id: enrollment._id, student: data.student, class: data.class, course: null, status: "active",
+      membershipAuthorizationId: { $in: [null, authorizationId] },
+    }, { $set: { membershipAuthorizationId: authorizationId } });
+    if (!reserved.matchedCount) throw new AppError("The active class enrollment changed. Retry the membership claim.", 409);
   }
 
   async getEnrolledStudents(courseId) {

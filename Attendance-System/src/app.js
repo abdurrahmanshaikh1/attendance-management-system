@@ -2,6 +2,7 @@ import smartSessionRoute from "./routes/smartSession.route.js";
 import leaveRoute from "./routes/leave.route.js";
 import peopleRoute from "./routes/people.route.js";
 import academicRoute from "./routes/academic.route.js";
+import authorizedMemberRoute from "./routes/authorizedMember.route.js";
 import { randomBytes } from "node:crypto";
 import express from "express";
 import mongoose from "mongoose";
@@ -58,6 +59,7 @@ app.use("/api/attendance", attendanceRoute);
 app.use("/api/session", smartSessionRoute, sessionRoute);
 app.use("/api/leaves",leaveRoute);
 app.use("/api/people",peopleRoute);
+app.use("/api/authorized-members", authorizedMemberRoute);
 
 app.get("/", (req, res) => res.json({ service: "Attendance Management System" }));
 

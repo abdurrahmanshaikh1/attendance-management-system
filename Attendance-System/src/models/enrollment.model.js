@@ -24,6 +24,7 @@ const studentEnrollmentSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: "users"     // manager
   },
+  membershipAuthorizationId: { type: mongoose.Schema.Types.ObjectId, ref: "AuthorizedMember", select: false },
   status: {
     type: String,
     enum: ["active", "dropped", "completed"],

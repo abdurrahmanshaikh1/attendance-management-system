@@ -36,6 +36,14 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
     credentialVersion: { type: Number, default: 0 },
+    membershipClaim: {
+      type: new mongoose.Schema({
+        authorizationId: { type: mongoose.Schema.Types.ObjectId, ref: "AuthorizedMember", required: true },
+        startedAt: Date,
+        appliedAt: Date,
+      }, { _id: false }),
+      select: false,
+    },
     faceDescriptor: {
       type: [Number], // 128-d vector
       required: true,

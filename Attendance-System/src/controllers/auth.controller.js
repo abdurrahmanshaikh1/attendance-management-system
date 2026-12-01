@@ -5,6 +5,7 @@ import {
   readEmailVerificationToken, revokeSession,
 } from "../services/sessionAuth.service.js";
 import { AppError } from "../utils/errors.js";
+import { claimAvailability, claimMembership } from "../services/authorizedMember.service.js";
 
 export function authCookieOptions() {
   return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" };
@@ -65,9 +66,14 @@ export default {
   },
 
   async verifyEmail(req, res) {
-    const { id, email } = readEmailVerificationToken(req.body?.token);
+    const { id, email, authorizationId } = readEmailVerificationToken(req.body?.token);
     const result = await User.updateOne({ _id: id, email }, { $set: { isVerified: true } });
     if (!result.matchedCount) throw new AppError("Verification link is invalid.", 400);
+    res.json({ success: true, ...await claimAvailability(id, email, authorizationId) });
+  },
+
+  async claimAuthorizedMembership(req, res) {
+    await claimMembership(req.body?.token, req.body?.newPassword, req.body?.currentPassword);
     res.json({ success: true });
   },
 

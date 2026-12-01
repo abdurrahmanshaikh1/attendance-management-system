@@ -7,6 +7,7 @@ const router = express.Router();
 router.post("/register", authRateLimit("register", 20, 900), auth.register);
 router.post("/login", authRateLimit("login", 100, 900), auth.login);
 router.post("/verify", authRateLimit("verify", 60, 900), auth.verifyEmail);
+router.post("/claim-authorized", authRateLimit("claim-authorized", 20, 900), auth.claimAuthorizedMembership);
 router.post("/resend-verification", authRateLimit("resend", 10, 900), auth.resendVerification);
 router.post("/forgot-password", authRateLimit("forgot-password", 10, 900), auth.requestPasswordReset);
 router.post("/reset-password", authRateLimit("reset-password", 20, 900), auth.resetPassword);

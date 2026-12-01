@@ -5,14 +5,15 @@ import config from "../config/environment.js";
 import MongoUserRepository from "../repositories/implementations/mongoUserRepository.js";
 import Role from "../models/role.model.js";
 import User from "../models/user.model.js";
+import AuthorizedMember from "../models/authorizedMember.model.js";
 import { AppError } from "../utils/errors.js";
 import {
-  emailVerificationToken, findAccount, passwordResetToken, publicAccount, readPasswordResetToken,
+  emailVerificationToken, passwordResetToken, publicAccount, readPasswordResetToken,
 } from "./sessionAuth.service.js";
+import {
+  emailPattern, findClaimAuthorization, findSignupAuthorization, normalizeEmail, validPassword,
+} from "./authorizedMember.service.js";
 
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const normalizeEmail = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
-const validPassword = (value) => typeof value === "string" && value.length >= 8 && Buffer.byteLength(value) <= 72;
 const validDescriptor = (value) => Array.isArray(value) && value.length === 128 && value.every(Number.isFinite);
 const editableFields = ["firstName", "lastName", "phoneNumber"];
 
@@ -42,7 +43,7 @@ function queueAuthEmail(name, data) {
   });
 }
 
-export async function queueVerification(user) {
+export async function queueVerification(user, authorizationId) {
   if (!verificationDeliveryEnabled()) {
     throw new AppError("Email verification is unavailable. Contact your manager.", 503);
   }
@@ -50,7 +51,7 @@ export async function queueVerification(user) {
     await queueAuthEmail("verification-mail", {
       id: String(user._id),
       email: user.email,
-      token: emailVerificationToken(user),
+      token: emailVerificationToken(user, authorizationId),
     });
   } catch {
     throw new AppError("Verification email could not be queued. Try again later.", 503);
@@ -76,9 +77,13 @@ class UserService {
 
     const existing = await this.UserRepository.findUserbyEmail(email);
     if (existing) throw new AppError("An account already uses this email.", 409);
+    const authorization = await findSignupAuthorization(email);
     let user;
     try {
-      user = await User.create({ ...profile, email, password: input.password, faceDescriptor: input.faceDescriptor });
+      user = await User.create({
+        ...profile, email, password: input.password, faceDescriptor: input.faceDescriptor,
+        ...(authorization && { membershipClaim: { authorizationId: authorization._id } }),
+      });
     } catch (error) {
       if (error.code === 11000) throw new AppError("An account already uses this email or phone number.", 409);
       throw error;
@@ -102,7 +107,10 @@ class UserService {
 
   async resendVerification(email, password) {
     const user = await this.login(email, password);
-    if (!user.isVerified) await queueVerification(user);
+    const authorization = await findClaimAuthorization(user._id, user.email);
+    if (!user.isVerified || authorization) {
+      await queueVerification(user, authorization?.approvedUserId && authorization._id);
+    }
   }
 
   async requestPasswordReset(input) {
@@ -174,10 +182,24 @@ class UserService {
     if (!role || !["user", "student", "teacher", "manager"].includes(role.name)) {
       throw new AppError("Choose an assignable role.", 400);
     }
-    const previous = await findAccount(userId);
+    if (!mongoose.isValidObjectId(userId)) throw new AppError("User not found.", 404);
+    const previous = await User.findById(userId).select("roleId +membershipClaim")
+      .populate({ path: "roleId", select: "name", transform: (currentRole, id) => currentRole ?? id });
     if (!previous) throw new AppError("User not found.", 404);
     if (previous.roleId?.name === "admin") throw new AppError("The reserved admin role cannot be reassigned.", 403);
-    const user = await User.findByIdAndUpdate(userId, { roleId: role._id }, { returnDocument: "after" }).populate("roleId", "name description");
+    const conflict = () => new AppError("This account's role changed or a membership claim is in progress. Reload and retry.", 409);
+    const claim = previous.membershipClaim;
+    let claimGuard = { "membershipClaim.startedAt": null };
+    if (claim?.startedAt) {
+      if (!claim.appliedAt || !await AuthorizedMember.exists({ _id: claim.authorizationId, claimedUserId: userId })) throw conflict();
+      claimGuard = { "membershipClaim.authorizationId": claim.authorizationId, "membershipClaim.appliedAt": claim.appliedAt };
+    }
+    const user = await User.findOneAndUpdate(
+      { _id: userId, roleId: previous.roleId?._id ?? previous.roleId ?? null, ...claimGuard },
+      { roleId: role._id },
+      { returnDocument: "after" },
+    ).populate("roleId", "name description");
+    if (!user) throw conflict();
     return publicAccount(user);
   }
 

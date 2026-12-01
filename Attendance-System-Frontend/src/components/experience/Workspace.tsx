@@ -21,6 +21,7 @@ const navigation = {
     ["Subjects", "/manager/subjects", BookOpen],
     ["Leave requests", "/manager/leaves", CalendarDays],
     ["People", "/manager/user", Users],
+    ["Authorized Members", "/manager/authorized-members", ShieldCheck],
     ["Enrollments", "/manager/enrollments", Users],
     ["Semester", "/manager/semester", Calendar],
     ["Timetable", "/manager/timetable", Clock],

@@ -91,8 +91,11 @@ export async function revokeSession(accessToken, refreshToken) {
   }
 }
 
-export function emailVerificationToken(user) {
-  return jwt.sign({ id: String(user._id), email: user.email, kind: "verify-email" }, config.JWT_SECRET, {
+export function emailVerificationToken(user, authorizationId) {
+  return jwt.sign({
+    id: String(user._id), email: user.email, kind: "verify-email",
+    ...(authorizationId && { authorizationId: String(authorizationId) }),
+  }, config.JWT_SECRET, {
     expiresIn: "24h",
   });
 }
@@ -100,7 +103,8 @@ export function emailVerificationToken(user) {
 export function readEmailVerificationToken(token) {
   try {
     const claims = verify(token, "verify-email");
-    if (mongoose.isValidObjectId(claims.id) && typeof claims.email === "string") return claims;
+    if (mongoose.isValidObjectId(claims.id) && typeof claims.email === "string" &&
+        (claims.authorizationId === undefined || mongoose.isValidObjectId(claims.authorizationId))) return claims;
   } catch {
     // Use the same response for expired, malformed, or unrelated tokens.
   }
