@@ -1,15 +1,17 @@
 "use client";
 
 import React, { useState } from 'react';
+import { useHydrated } from '../hooks/useHydrated';
 import { useForm } from 'react-hook-form';
 import { useRegisterApi } from '../hooks/useAuthApi';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ArrowRight, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import LabelInput from './LabelInput';
 import FaceCapture from './FaceCapture';
 
 const SignupForm = () => {
     const [serverError, setServerError] = useState<string | null>(null);
+    const ready = useHydrated();
     const [faceDescriptor, setFaceDescriptor] = useState<number[] | null>(null);
     const router = useRouter();
 
@@ -77,7 +79,7 @@ const SignupForm = () => {
 
                     {/* Error Message */}
                     {(isError || serverError) && (
-                        <div className="flex items-start gap-3 bg-red-50 text-red-600 px-4 py-3 rounded-2xl border border-red-200 mb-6">
+                        <div role="alert" className="flex items-start gap-3 bg-red-50 text-red-600 px-4 py-3 rounded-2xl border border-red-200 mb-6">
                             <AlertCircle size={17} className="mt-0.5 flex-shrink-0" />
                             <p className="text-sm font-medium leading-snug">{serverError || "Something went wrong"}</p>
                         </div>
@@ -87,12 +89,12 @@ const SignupForm = () => {
                     {isSuccess && (
                         <div className="flex items-center gap-3 bg-green-50 text-green-600 px-4 py-3 rounded-2xl border border-green-200 mb-6">
                             <Sparkles size={17} className="flex-shrink-0" />
-                            <p className="text-sm font-medium">Account created! Redirectingâ€¦</p>
+                            <p className="text-sm font-medium">Account created. Check your inbox for the verification link.</p>
                         </div>
                     )}
 
                     {/* Form */}
-                    <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
+                    <form method="post" className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
 
                         {/* First + Last Name */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -107,7 +109,8 @@ const SignupForm = () => {
                                 label="Last Name"
                                 placeholder="Doe"
                                 type="text"
-                                {...register("lastName")}
+                                error={errors.lastName?.message}
+                                {...register("lastName", { required: "Last name is required" })}
                             />
                         </div>
 
@@ -122,16 +125,21 @@ const SignupForm = () => {
                         <LabelInput
                             label="Phone Number"
                             placeholder="+1 234 567 890"
-                            type="text"
-                            {...register("phoneNumber")}
+                            type="tel"
+                            error={errors.phoneNumber?.message}
+                            {...register("phoneNumber", { required: "Phone number is required" })}
                         />
 
                         <LabelInput
                             label="Password"
                             placeholder="8+ characters"
                             type="password"
-                            error={errors.password ? "Password required" : ""}
-                            {...register("password", { required: true })}
+                            error={errors.password?.message}
+                            {...register("password", {
+                                required: "Password is required",
+                                minLength: { value: 8, message: "Use at least 8 characters" },
+                                validate: (value) => new TextEncoder().encode(value).length <= 72 || "Use a password of at most 72 bytes",
+                            })}
                         />
 
                         {/* Face Capture */}
@@ -143,8 +151,7 @@ const SignupForm = () => {
                                     Face capture is required to continue
                                 </p>
                             ) : (
-                                <p className="text-green-600 text-xs mt-1.5 font-medium flex items-center gap-1">
-                                    <span>âœ…</span> Face captured successfully
+                                <p className="text-green-600 text-xs mt-1.5 font-medium flex items-center gap-1"> Face captured successfully
                                 </p>
                             )}
                         </div>
@@ -152,7 +159,7 @@ const SignupForm = () => {
                         {/* Submit Button */}
                         <button
                             type="submit"
-                            disabled={isRegistering}
+                            disabled={!ready || isRegistering}
                             className="group w-full h-[52px] bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold rounded-2xl transition-all duration-200 flex items-center justify-center gap-2.5 shadow-md shadow-blue-200 disabled:bg-blue-300 disabled:shadow-none mt-2"
                         >
                             {isRegistering ? (
@@ -160,7 +167,7 @@ const SignupForm = () => {
                             ) : (
                                 <>
                                     <span>Create Account</span>
-                                    
+
                                 </>
                             )}
                         </button>

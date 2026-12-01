@@ -1,4 +1,5 @@
-import type { Course, Teacher, Student, ClassItem } from './types';
+
+import type { Teacher } from "./types";
 
 export const TEACHERS: Teacher[] = [
   { id: 't1', name: 'Dr. Sarah Johnson',   initials: 'SJ', email: 'sarah@attendance.example.test',   department: 'CS' },

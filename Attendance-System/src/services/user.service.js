@@ -1,11 +1,14 @@
 import mongoose from "mongoose";
+import bcrypt from "bcrypt";
 import { getEmailQueue } from "../queues/emailQueue.js";
 import config from "../config/environment.js";
 import MongoUserRepository from "../repositories/implementations/mongoUserRepository.js";
 import Role from "../models/role.model.js";
 import User from "../models/user.model.js";
 import { AppError } from "../utils/errors.js";
-import { emailVerificationToken, findAccount, publicAccount } from "./sessionAuth.service.js";
+import {
+  emailVerificationToken, findAccount, passwordResetToken, publicAccount, readPasswordResetToken,
+} from "./sessionAuth.service.js";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const normalizeEmail = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -26,20 +29,32 @@ function profileFields(input) {
   return fields;
 }
 
-async function queueVerification(user) {
-  if (!config.BREVO_API_KEY || !config.BREVO_SENDER_EMAIL) {
-    throw new AppError("Email verification is unavailable. Contact your manager.", 503);
-  }
-  await getEmailQueue().add("verification-mail", {
-    id: String(user._id),
-    email: user.email,
-    token: emailVerificationToken(user),
-  }, {
+export function verificationDeliveryEnabled() {
+  return Boolean(config.BREVO_API_KEY && config.BREVO_SENDER_EMAIL);
+}
+
+function queueAuthEmail(name, data) {
+  return getEmailQueue().add(name, data, {
     attempts: 3,
     backoff: { type: "exponential", delay: 5000 },
     removeOnComplete: true,
     removeOnFail: 100,
   });
+}
+
+export async function queueVerification(user) {
+  if (!verificationDeliveryEnabled()) {
+    throw new AppError("Email verification is unavailable. Contact your manager.", 503);
+  }
+  try {
+    await queueAuthEmail("verification-mail", {
+      id: String(user._id),
+      email: user.email,
+      token: emailVerificationToken(user),
+    });
+  } catch {
+    throw new AppError("Verification email could not be queued. Try again later.", 503);
+  }
 }
 
 class UserService {
@@ -48,8 +63,8 @@ class UserService {
   }
 
   async createUser(input) {
-    if (!config.BREVO_API_KEY || !config.BREVO_SENDER_EMAIL) {
-      throw new AppError("Registration requires email verification. Contact your manager.", 503);
+    if (!verificationDeliveryEnabled()) {
+      throw new AppError("Registration is unavailable because verification email is not configured. No account was created. Contact your manager.", 503);
     }
     const email = normalizeEmail(input.email);
     if (!emailPattern.test(email) || !validPassword(input.password)) {
@@ -61,11 +76,17 @@ class UserService {
 
     const existing = await this.UserRepository.findUserbyEmail(email);
     if (existing) throw new AppError("An account already uses this email.", 409);
-    const user = await User.create({ ...profile, email, password: input.password, faceDescriptor: input.faceDescriptor });
+    let user;
+    try {
+      user = await User.create({ ...profile, email, password: input.password, faceDescriptor: input.faceDescriptor });
+    } catch (error) {
+      if (error.code === 11000) throw new AppError("An account already uses this email or phone number.", 409);
+      throw error;
+    }
     try {
       await queueVerification(user);
     } catch {
-      throw new AppError("Account created. Sign in to request a new verification email.", 503);
+      throw new AppError("Your account was created, but the verification email could not be queued. Use Resend verification email on the sign-in page.", 503);
     }
     return publicAccount(user);
   }
@@ -82,6 +103,50 @@ class UserService {
   async resendVerification(email, password) {
     const user = await this.login(email, password);
     if (!user.isVerified) await queueVerification(user);
+  }
+
+  async requestPasswordReset(input) {
+    if (!verificationDeliveryEnabled()) throw new AppError("Password reset email is unavailable. Contact your manager.", 503);
+    const email = normalizeEmail(input);
+    if (email.length > 254 || !emailPattern.test(email)) throw new AppError("Enter a valid email address.", 400);
+    const user = await User.findOne({ email, isVerified: true })
+      .collation({ locale: "en", strength: 2 }).select("email credentialVersion");
+    if (!user) return;
+    try {
+      await queueAuthEmail("password-reset-mail", { email: user.email, token: passwordResetToken(user) });
+    } catch (error) {
+      console.error("Password reset email could not be queued:", error.code ?? error.name);
+    }
+  }
+
+  async resetPassword(token, newPassword) {
+    if (!validPassword(newPassword)) throw new AppError("Use a new password of at least eight characters and at most 72 bytes.", 400);
+    const { id, pv } = readPasswordResetToken(token);
+    const version = pv === 0
+      ? { $or: [{ credentialVersion: 0 }, { credentialVersion: { $exists: false } }] }
+      : { credentialVersion: pv };
+    const result = await User.updateOne(
+      { _id: id, isVerified: true, ...version },
+      { $set: { password: await bcrypt.hash(newPassword, 10) }, $inc: { credentialVersion: 1 } },
+    );
+    if (!result.modifiedCount) throw new AppError("This password reset link is invalid or has expired. Request a new link.", 400);
+  }
+
+  async changePassword(userId, currentPassword, newPassword) {
+    if (!validPassword(newPassword)) throw new AppError("Use a new password of at least eight characters and at most 72 bytes.", 400);
+    if (typeof currentPassword !== "string" || Buffer.byteLength(currentPassword) > 72) {
+      throw new AppError("Enter your current password.", 400);
+    }
+    const user = await User.findById(userId).select("+password");
+    if (!user || !(await user.comparePassword(currentPassword))) throw new AppError("Your current password is incorrect.", 401);
+    if (await user.comparePassword(newPassword)) throw new AppError("Choose a different password.", 400);
+
+    const password = await bcrypt.hash(newPassword, 10);
+    const result = await User.updateOne(
+      { _id: userId, password: user.password },
+      { $set: { password }, $inc: { credentialVersion: 1 } },
+    );
+    if (!result.modifiedCount) throw new AppError("Your credentials changed. Sign in again and retry.", 409);
   }
 
   async update(userId, input) {

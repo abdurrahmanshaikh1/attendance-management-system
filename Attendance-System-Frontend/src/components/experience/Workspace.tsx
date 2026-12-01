@@ -8,7 +8,10 @@ import {
   ChevronRight, Clock, GraduationCap, LayoutDashboard, Menu, PanelLeftClose,
   PanelLeftOpen, QrCode, ScanFace, Settings, ShieldCheck, Users, X,
 } from "lucide-react";
+import ThemeToggle from "./ThemeToggle";
+import NotificationSummary from "./NotificationSummary";
 import Logout from "@/features/auth/components/Logout";
+import { useHydrated } from "@/features/auth/hooks/useHydrated";
 
 const navigation = {
   manager: [
@@ -59,6 +62,18 @@ function getHash() {
 }
 
 const emptyHash = () => "";
+const compactViewport = "(max-width: 900px)";
+const desktopOnServer = () => false;
+
+function subscribeToViewport(onChange: () => void) {
+  const viewport = window.matchMedia(compactViewport);
+  viewport.addEventListener("change", onChange);
+  return () => viewport.removeEventListener("change", onChange);
+}
+
+function isCompactViewport() {
+  return window.matchMedia(compactViewport).matches;
+}
 
 export default function Workspace({
   user,
@@ -68,15 +83,20 @@ export default function Workspace({
   children: React.ReactNode;
 }) {
   const path = usePathname();
+  const ready = useHydrated();
   const hash = useSyncExternalStore(subscribeToHash, getHash, emptyHash);
+  const compact = useSyncExternalStore(subscribeToViewport, isCompactViewport, desktopOnServer);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileRoute, setMobileRoute] = useState<string | null>(null);
   const [panel, setPanel] = useState<"profile" | "notifications" | null>(null);
   const mobileMenu = useRef<HTMLButtonElement>(null);
   const mobileClose = useRef<HTMLButtonElement>(null);
+  const profileButton = useRef<HTMLButtonElement>(null);
+  const notificationsButton = useRef<HTMLButtonElement>(null);
+  const topbarActions = useRef<HTMLDivElement>(null);
 
   const location = path + hash;
-  const mobile = mobileRoute === location;
+  const mobile = compact && mobileRoute === location;
   const links = navigation[user.role];
   const home = links[0][1];
   const isProfile = path === profilePath;
@@ -88,12 +108,34 @@ export default function Workspace({
     links.find(([, href]) => href === activeHref)?.[0];
 
   useEffect(() => {
-    if (mobile) mobileClose.current?.focus();
+    if (!mobile) return;
+    mobileClose.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
   }, [mobile]);
+
+  useEffect(() => {
+    if (!panel) return;
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      (panel === "profile" ? profileButton : notificationsButton).current?.focus();
+      setPanel(null);
+    }
+    function dismiss(event: PointerEvent) {
+      if (event.target instanceof Node && !topbarActions.current?.contains(event.target)) setPanel(null);
+    }
+    document.addEventListener("keydown", escape);
+    document.addEventListener("pointerdown", dismiss);
+    return () => {
+      document.removeEventListener("keydown", escape);
+      document.removeEventListener("pointerdown", dismiss);
+    };
+  }, [panel]);
 
   function closeMobile() {
     setMobileRoute(null);
-    mobileMenu.current?.focus();
+    requestAnimationFrame(() => mobileMenu.current?.focus());
   }
 
   function closeNavigation() {
@@ -112,14 +154,30 @@ export default function Workspace({
   }
 
   return (
-    <div className={`workspace ${collapsed ? "is-collapsed" : ""}`}>
+    <div className={`workspace ${collapsed ? "is-collapsed" : ""}`} aria-busy={!ready}>
       <a className="skip-link" href="#workspace-content">Skip to content</a>
       {mobile && <button className="nav-scrim" aria-label="Close navigation" tabIndex={-1} onClick={closeMobile} />}
       <aside
         id="workspace-sidebar"
         className={`workspace-sidebar ${mobile ? "is-open" : ""}`}
+        role={mobile ? "dialog" : undefined}
+        aria-modal={mobile || undefined}
+        aria-label="Workspace navigation"
         onKeyDown={(event) => {
-          if (mobile && event.key === "Escape") closeMobile();
+          if (!mobile) return;
+          if (event.key === "Escape") closeMobile();
+          if (event.key !== "Tab") return;
+          const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"))
+            .filter((control) => control.getClientRects().length > 0);
+          const first = controls[0];
+          const last = controls.at(-1);
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last?.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first?.focus();
+          }
         }}
       >
         <Link className="brand" href={home} aria-label="AttendAI dashboard" onNavigate={navigateHome}>
@@ -167,6 +225,7 @@ export default function Workspace({
           <div className="nav-label"><Logout /></div>
           <button
             className="nav-item collapse-control"
+            disabled={!ready}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             onClick={() => setCollapsed((value) => !value)}
@@ -176,12 +235,13 @@ export default function Workspace({
           </button>
         </div>
       </aside>
-      <div className="workspace-body">
+      <div className="workspace-body" inert={mobile}>
         <header className="workspace-topbar">
           <div className="breadcrumbs">
             <button
               ref={mobileMenu}
               className="mobile-menu icon-button"
+              disabled={!ready}
               aria-label="Open navigation"
               aria-expanded={mobile}
               aria-controls="workspace-sidebar"
@@ -192,17 +252,16 @@ export default function Workspace({
             <Link className="role-label" href={home} onNavigate={navigateHome}>{user.role}</Link>
             {title && <><ChevronRight size={14} /><span>{title}</span></>}
           </div>
-          <div className="topbar-actions">
+          <div ref={topbarActions} className="topbar-actions">
+            <ThemeToggle />
             <div className="popover-anchor">
-              <button className="icon-button" aria-label="Open notifications" aria-expanded={panel === "notifications"} onClick={() => setPanel(panel === "notifications" ? null : "notifications")}>
+              <button ref={notificationsButton} disabled={!ready} className="icon-button" aria-label="Open notifications" aria-expanded={panel === "notifications"} onClick={() => setPanel(panel === "notifications" ? null : "notifications")}>
                 <Bell size={19} />
               </button>
               {panel === "notifications" && (
                 <div className="workspace-popover">
                   <h3>Campus updates</h3>
-                  <p>{user.role === "manager" ? "Review pending lecture requests in your lectures workspace." :
-                    user.role === "teacher" ? "Your lecture schedule and request status are available in Lectures & requests." :
-                      "Check your course history for the latest recorded attendance."}</p>
+                  <NotificationSummary role={user.role} />
                   {user.role === "student" && path === "/" ? (
                     <a href="#history" onClick={closeNavigation}>Open workspace</a>
                   ) : (
@@ -213,7 +272,7 @@ export default function Workspace({
               )}
             </div>
             <div className="popover-anchor">
-              <button className="profile-trigger" aria-label="Account menu" aria-expanded={panel === "profile"} onClick={() => setPanel(panel === "profile" ? null : "profile")}>
+              <button ref={profileButton} disabled={!ready} className="profile-trigger" aria-label="Account menu" aria-expanded={panel === "profile"} onClick={() => setPanel(panel === "profile" ? null : "profile")}>
                 <span className="avatar">{user.firstName.slice(0, 2).toUpperCase()}</span>
                 <span className="profile-name">{user.firstName}</span><ChevronDown size={14} />
               </button>

@@ -67,8 +67,8 @@ function HolidayModal({ semesterList, selectedSemesterId, onClose, onSave, isSav
   });
 
   const inputCls =
-    'w-full bg-[#101c27] border border-[rgba(91,125,144,0.3)] rounded-lg px-3 py-2.5 text-sm text-[#e9f2f5] placeholder:text-[#a3b5c2] focus:outline-none focus:border-[rgba(112,225,204,0.4)] focus:bg-[#080f16] transition-all';
-  const labelCls = 'block text-[10px] font-semibold tracking-widest uppercase text-[#a3b5c2] mb-1.5';
+    'w-full bg-[var(--surface)] border border-[rgba(91,125,144,0.3)] rounded-lg px-3 py-2.5 text-sm text-[var(--foreground)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[rgba(112,225,204,0.4)] focus:bg-[var(--background)] transition-all';
+  const labelCls = 'block text-[10px] font-semibold tracking-widest uppercase text-[var(--muted)] mb-1.5';
 
   const isValid = form.name.trim() && form.date && form.semester;
 
@@ -77,16 +77,16 @@ function HolidayModal({ semesterList, selectedSemesterId, onClose, onSave, isSav
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative w-full max-w-md bg-[#152431] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.6)] border border-[rgba(112,225,204,0.08)] overflow-hidden">
+      <div className="relative w-full max-w-md bg-[var(--surface)] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.6)] border border-[rgba(112,225,204,0.08)] overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-[rgba(91,125,144,0.3)]">
           <div>
-            <h2 className="text-base font-bold text-[#e9f2f5]">Add New Holiday</h2>
-            <p className="text-xs text-[#a3b5c2] mt-0.5">Fill in the holiday details below</p>
+            <h2 className="text-base font-bold text-[var(--foreground)]">Add New Holiday</h2>
+            <p className="text-xs text-[var(--muted)] mt-0.5">Fill in the holiday details below</p>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#1b2d3b] text-[#a3b5c2] hover:text-[#e9f2f5] transition-colors"
+            className="w-8 h-8 flex items-center justify-center rounded-lg bg-[var(--surface-secondary)] text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
           >
             <X size={16} />
           </button>
@@ -165,14 +165,14 @@ function HolidayModal({ semesterList, selectedSemesterId, onClose, onSave, isSav
         <div className="px-6 pb-6 flex gap-3">
           <button
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-[#a3b5c2] border border-[rgba(91,125,144,0.4)] hover:bg-[#1b2d3b] hover:text-[#e9f2f5] transition-all"
+            className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-[var(--muted)] border border-[rgba(91,125,144,0.4)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] transition-all"
           >
             Cancel
           </button>
           <button
             onClick={() => onSave(form)}
             disabled={!isValid || isSaving}
-            className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[#70e1cc] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
+            className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[var(--primary)] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
           >
             {isSaving ? 'Creating…' : 'Create Holiday'}
           </button>
@@ -185,11 +185,11 @@ function HolidayModal({ semesterList, selectedSemesterId, onClose, onSave, isSav
 /* ─── stat chip ────────────────────────────────────────────────────── */
 function StatChip({ label, value, color }: { label: string; value: number; color: string }) {
   return (
-    <div className="bg-[#152431] rounded-lg px-5 py-2.5 flex items-center gap-2.5 border border-[rgba(91,125,144,0.2)]">
+    <div className="bg-[var(--surface)] rounded-lg px-5 py-2.5 flex items-center gap-2.5 border border-[rgba(91,125,144,0.2)]">
       <span className="text-xl font-bold" style={{ color }}>
         {value}
       </span>
-      <span className="text-xs text-[#a3b5c2]">{label}</span>
+      <span className="text-xs text-[var(--muted)]">{label}</span>
     </div>
   );
 }
@@ -220,9 +220,7 @@ export default function HolidaysPage() {
 
   const semesterList = useMemo(() => {
     if (!semestersData) return [];
-    return Array.isArray(semestersData)
-      ? semestersData
-      : (semestersData as any).data ?? [];
+    return semestersData;
   }, [semestersData]);
 
   const [selectedSemesterId, setSelectedSemesterId] = useState('');
@@ -238,9 +236,7 @@ export default function HolidaysPage() {
 
   const holidays: Holiday[] = useMemo(() => {
     if (!holidaysData) return [];
-    return Array.isArray(holidaysData)
-      ? holidaysData
-      : (holidaysData as any).data ?? [];
+    return holidaysData;
   }, [holidaysData]);
 
   const stats = useMemo(() => ({
@@ -263,12 +259,12 @@ export default function HolidaysPage() {
       {/* ── Header ─────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between mb-6">
         <div>
-          <h1 className="text-[28px] font-bold text-[#e9f2f5] tracking-tight">Holidays</h1>
-          <p className="text-sm text-[#a3b5c2] mt-1">Manage academic holidays by semester</p>
+          <h1 className="text-[28px] font-bold text-[var(--foreground)] tracking-tight">Holidays</h1>
+          <p className="text-sm text-[var(--muted)] mt-1">Manage academic holidays by semester</p>
         </div>
         <button
           onClick={() => setShowModal(true)}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[#70e1cc] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all"
+          className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[var(--primary)] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all"
         >
           <Plus size={15} /> Add Holiday
         </button>
@@ -285,11 +281,11 @@ export default function HolidaysPage() {
       {/* ── Semester filter ─────────────────────────────────────────── */}
       <div className="mb-5 flex items-center gap-3">
         <div className="relative">
-          <CalendarDays size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3b5c2] pointer-events-none" />
+          <CalendarDays size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none" />
           <select
             value={selectedSemesterId || semesterList[0]?._id || ''}
             onChange={(e) => setSelectedSemesterId(e.target.value)}
-            className="bg-[#101c27] border border-transparent rounded-lg pl-9 pr-8 py-2.5 text-sm text-[#e9f2f5] focus:outline-none focus:bg-[#1b2d3b] focus:border-[rgba(112,225,204,0.25)] transition-all appearance-none cursor-pointer"
+            className="bg-[var(--surface)] border border-transparent rounded-lg pl-9 pr-8 py-2.5 text-sm text-[var(--foreground)] focus:outline-none focus:bg-[var(--surface-secondary)] focus:border-[rgba(112,225,204,0.25)] transition-all appearance-none cursor-pointer"
           >
             {semesterList.map((s: { _id: string; name: string }) => (
               <option key={s._id} value={s._id}>
@@ -301,27 +297,27 @@ export default function HolidaysPage() {
       </div>
 
       {/* ── Table ──────────────────────────────────────────────────── */}
-      <div className="bg-[#152431] rounded-xl p-6 border border-[rgba(91,125,144,0.15)]">
+      <div className="bg-[var(--surface)] rounded-xl p-6 border border-[rgba(91,125,144,0.15)]">
         {isPending ? (
           <div className="flex items-center justify-center py-16">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[rgba(112,225,204,1)]" />
-            <span className="ml-3 text-[#a3b5c2] text-sm font-medium tracking-wide">Loading holidays…</span>
+            <span className="ml-3 text-[var(--muted)] text-sm font-medium tracking-wide">Loading holidays…</span>
           </div>
         ) : holidays.length === 0 ? (
           /* Empty state */
           <div className="flex flex-col items-center justify-center py-16 gap-4">
             <div className="w-16 h-16 rounded-full bg-[rgba(112,225,204,0.08)] flex items-center justify-center">
-              <CalendarOff size={28} className="text-[#a3b5c2]" />
+              <CalendarOff size={28} className="text-[var(--muted)]" />
             </div>
             <div className="text-center">
-              <p className="text-[#e9f2f5] font-semibold text-base">No holidays found</p>
-              <p className="text-[#a3b5c2] text-sm mt-1">
+              <p className="text-[var(--foreground)] font-semibold text-base">No holidays found</p>
+              <p className="text-[var(--muted)] text-sm mt-1">
                 No holidays have been added for this semester yet.
               </p>
             </div>
             <button
               onClick={() => setShowModal(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[#70e1cc] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[var(--primary)] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all"
             >
               <Plus size={14} /> Add First Holiday
             </button>
@@ -333,7 +329,7 @@ export default function HolidaysPage() {
                 {['Holiday Name', 'Date', 'Type', 'Semester', 'Actions'].map((h) => (
                   <th
                     key={h}
-                    className="text-left text-[11px] font-semibold tracking-[0.06em] uppercase text-[#a3b5c2] px-3 py-2.5"
+                    className="text-left text-[11px] font-semibold tracking-[0.06em] uppercase text-[var(--muted)] px-3 py-2.5"
                   >
                     {h}
                   </th>
@@ -344,19 +340,19 @@ export default function HolidaysPage() {
               {holidays.map((holiday) => (
                 <tr
                   key={holiday._id}
-                  className="bg-[#101c27] hover:bg-[#1b2d3b] transition-colors group"
+                  className="bg-[var(--surface)] hover:bg-[var(--surface-secondary)] transition-colors group"
                 >
                   <td className="px-3 py-3 rounded-l-lg">
-                    <span className="font-medium text-[13px] text-[#e9f2f5]">{holiday.name}</span>
+                    <span className="font-medium text-[13px] text-[var(--foreground)]">{holiday.name}</span>
                   </td>
-                  <td className="px-3 py-3 text-[13px] text-[#a3b5c2] font-mono">
+                  <td className="px-3 py-3 text-[13px] text-[var(--muted)] font-mono">
                     {formatDate(holiday.date)}
                   </td>
                   <td className="px-3 py-3">
                     <TypeBadge type={holiday.type} />
                   </td>
                   <td className="px-3 py-3">
-                    <span className="text-xs font-medium px-2 py-1 rounded bg-[#242434] text-[#a3b5c2]">
+                    <span className="text-xs font-medium px-2 py-1 rounded bg-[#242434] text-[var(--muted)]">
                       {semesterName(holiday.semester, semesterList)}
                     </span>
                   </td>
@@ -394,14 +390,14 @@ export default function HolidaysPage() {
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
             onClick={() => setDeleteId(null)}
           />
-          <div className="relative w-full max-w-sm bg-[#152431] rounded-2xl p-6 border border-[rgba(255,113,108,0.15)] shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
+          <div className="relative w-full max-w-sm bg-[var(--surface)] rounded-2xl p-6 border border-[rgba(255,113,108,0.15)] shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
             <div className="w-12 h-12 rounded-full bg-[rgba(255,113,108,0.12)] flex items-center justify-center mx-auto mb-4">
               <Trash2 size={22} className="text-[#ff716c]" />
             </div>
-            <h3 className="text-base font-bold text-[#e9f2f5] text-center">Delete Holiday?</h3>
-            <p className="text-sm text-[#a3b5c2] text-center mt-1 mb-5">
+            <h3 className="text-base font-bold text-[var(--foreground)] text-center">Delete Holiday?</h3>
+            <p className="text-sm text-[var(--muted)] text-center mt-1 mb-5">
               This will permanently remove{' '}
-              <span className="text-[#e9f2f5] font-semibold">
+              <span className="text-[var(--foreground)] font-semibold">
                 {holidays.find((h) => h._id === deleteId)?.name ?? 'this holiday'}
               </span>{' '}
               from the system.
@@ -409,7 +405,7 @@ export default function HolidaysPage() {
             <div className="flex gap-3">
               <button
                 onClick={() => setDeleteId(null)}
-                className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-[#a3b5c2] border border-[rgba(91,125,144,0.4)] hover:bg-[#1b2d3b] transition-all"
+                className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-[var(--muted)] border border-[rgba(91,125,144,0.4)] hover:bg-[var(--surface-secondary)] transition-all"
               >
                 Cancel
               </button>

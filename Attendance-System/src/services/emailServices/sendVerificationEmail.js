@@ -12,3 +12,14 @@ export async function sendVerificationEmail({ email, token }) {
     htmlContent: `<p>Confirm your address to finish setting up your attendance account.</p><p><a href="${url.href}">Verify email</a></p><p>This link expires in 24 hours.</p>`,
   }, { timeout: 10000, headers: { "api-key": config.BREVO_API_KEY } });
 }
+
+export async function sendPasswordResetEmail({ email, token }) {
+  const url = new URL(`/reset-password/${encodeURIComponent(token)}`, config.FRONTEND_URL);
+  await axios.post("https://api.brevo.com/v3/smtp/email", {
+    sender: { name: "Attendance Management System", email: config.BREVO_SENDER_EMAIL },
+    to: [{ email }],
+    subject: "Reset your attendance password",
+    textContent: `Use this link to reset your attendance password within 30 minutes. If you did not request a reset, ignore this message.\n\n${url.href}`,
+    htmlContent: `<p><a href="${url.href}">Reset password</a></p><p>This link expires in 30 minutes. If you did not request a reset, ignore this message.</p>`,
+  }, { timeout: 10000, headers: { "api-key": config.BREVO_API_KEY } });
+}

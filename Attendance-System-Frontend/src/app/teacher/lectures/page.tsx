@@ -29,7 +29,7 @@ export default function TeacherLecturesPage() {
     onSuccess: () => cache.invalidateQueries({ queryKey: ["teacher-lecture-requests"] }),
   });
   const error = courses.error || week.error || requests.error || create.error;
-  const field = "mt-1 block w-full rounded-lg border border-white/15 bg-[#152431] px-3 py-2.5";
+  const field = "mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5";
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,22 +37,22 @@ export default function TeacherLecturesPage() {
   }
 
   return (
-    <section className="mx-auto max-w-5xl space-y-6 text-[#e9f2f5]">
+    <section className="mx-auto max-w-5xl space-y-6 text-[var(--foreground)]">
       <h1 className="text-3xl font-semibold">My lectures</h1>
-      {error && <p role="alert" className="text-[#ff928e]">{error.message}</p>}
-      <section className="rounded-2xl border border-white/10 bg-[#101c27] p-5">
+      {error && <p role="alert" className="text-[var(--danger)]">{error.message}</p>}
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
         <h2 className="text-lg font-semibold">Upcoming lectures</h2>
         {week.isPending && <p role="status" className="mt-3 text-sm">Loading schedule…</p>}
-        {week.data?.length === 0 && <p className="mt-3 text-sm text-[#a3b5c2]">There are no lectures on your schedule this week.</p>}
+        {week.data?.length === 0 && <p className="mt-3 text-sm text-[var(--muted)]">There are no lectures on your schedule this week.</p>}
         <ul className="divide-y divide-white/10">{week.data?.map((lecture) => (
           <li key={lecture._id} className="flex flex-wrap justify-between gap-3 py-3">
             <div><p className="font-medium">{lecture.course?.name ?? "Lecture"}</p>
-              <p className="text-sm text-[#a3b5c2]">{lecture.date.slice(0, 10)} · {lecture.startTime}–{lecture.endTime}</p></div>
+              <p className="text-sm text-[var(--muted)]">{lecture.date.slice(0, 10)} · {lecture.startTime}–{lecture.endTime}</p></div>
             <span className="text-sm capitalize">{lecture.status}</span>
           </li>
         ))}</ul>
       </section>
-      <form onSubmit={submit} className="space-y-4 rounded-2xl border border-white/10 bg-[#101c27] p-5">
+      <form onSubmit={submit} className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
         <h2 className="text-lg font-semibold">Request a schedule change</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm">Request type
@@ -84,16 +84,16 @@ export default function TeacherLecturesPage() {
           </label>
         )}
         <label className="block text-sm">Reason <textarea name="reason" required maxLength={500} rows={3} className={field} /></label>
-        <button disabled={create.isPending || !course} className="rounded-lg bg-[#70e1cc] px-4 py-2 font-semibold text-[#141022] disabled:opacity-50">Submit request</button>
+        <button disabled={create.isPending || !course} className="rounded-lg bg-[var(--primary)] px-4 py-2 font-semibold text-[var(--background)] disabled:opacity-50">Submit request</button>
         {create.isSuccess && <p role="status" className="text-sm">Request submitted for manager review.</p>}
       </form>
-      <section className="rounded-2xl border border-white/10 bg-[#101c27] p-5">
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
         <h2 className="text-lg font-semibold">My requests</h2>
-        {requests.data?.length === 0 && <p className="mt-3 text-sm text-[#a3b5c2]">You haven’t submitted a request.</p>}
+        {requests.data?.length === 0 && <p className="mt-3 text-sm text-[var(--muted)]">You haven’t submitted a request.</p>}
         <ul className="divide-y divide-white/10">{requests.data?.map((row) => (
           <li key={row._id} className="flex flex-wrap justify-between gap-3 py-3">
             <div><p>{row.course?.name ?? "Course"} · {row.type === "extra" ? "Extra lecture" : "Cancellation"}</p>
-              <p className="text-sm text-[#a3b5c2]">{row.reason}</p></div>
+              <p className="text-sm text-[var(--muted)]">{row.reason}</p></div>
             <span className="text-sm capitalize">{row.status}</span>
           </li>
         ))}</ul>

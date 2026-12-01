@@ -2,6 +2,7 @@ import {academicCourseModel} from "../models/academicCourse.model.js";
 import express from "express";
 import userController from "../controllers/user.controller.js";
 import { authMiddleware, requireRole } from "../middlewares/authMiddleware..js";
+import { authRateLimit } from "../middlewares/authRateLimit.js";
 import UserService from "../services/user.service.js";
 import User from "../models/user.model.js";
 import Role from "../models/role.model.js";
@@ -27,7 +28,7 @@ router.get("/manager-summary", authMiddleware, manager, async (req, res) => {
   ]);
   res.json({ success: true, data: { classes, courses, teachers, students } });
 });
-router.post("/enroll-face", authMiddleware, requireRole("student"), async (req, res) => {
+router.post("/enroll-face", authMiddleware, requireRole("student"), authRateLimit("face-enrollment", 10, 900, (req) => req.userId), async (req, res) => {
   await users.enrollFace(req.userId, req.body?.password, req.body?.faceDescriptor);
   res.json({ success: true });
 });

@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import mongoose from "mongoose";
 import express from "express";
+import axios from "axios";
 import { createCanvas } from "@napi-rs/canvas";
 
 const suffix = randomBytes(6).toString("hex");
@@ -14,6 +15,7 @@ Object.assign(process.env, {
   MONGO_URI: `mongodb://127.0.0.1:27017/${dbName}?directConnection=true`,
   REDIS_HOST: "127.0.0.1",
   REDIS_PORT: "6379",
+  REDIS_URL: "",
   REDIS_PASSWORD: "",
   REDIS_USERNAME: "",
   REDIS_TLS: "false",
@@ -23,7 +25,9 @@ Object.assign(process.env, {
   REFRESH_EXPIRES: "1h",
   CLIENT_ID: "",
   CLIENT_SECRET: "",
-  BREVO_API_KEY: "",
+  BREVO_API_KEY: "integration-test-only",
+  BREVO_SENDER_EMAIL: "sender@example.test",
+  EMAIL_QUEUE_PREFIX: `attendance-verify-${suffix}`,
   DEMO_ACCOUNT_PASSWORD: password,
 });
 
@@ -43,7 +47,18 @@ const { attendanceRecordModel } = await import("../src/models/attendance.model.j
 const { lectureModel } = await import("../src/models/lecture.model.js");
 const { enrollmentModel } = await import("../src/models/enrollment.model.js");
 const { verifyFace } = await import("../src/utils/verifyFace.js");
+const { getEmailQueue } = await import("../src/queues/emailQueue.js");
+const { startEmailWorker } = await import("../src/workers/emailWorker.js");
 testServer.use(app);
+
+const verificationMessages = [];
+axios.defaults.adapter = async (config) => {
+  assert.equal(config.url, "https://api.brevo.com/v3/smtp/email");
+  assert.equal(config.headers.get("api-key"), "integration-test-only");
+  verificationMessages.push(JSON.parse(config.data));
+  return { data: {}, status: 201, statusText: "Created", headers: {}, config };
+};
+let verificationWorker;
 
 const cookies = new Map();
 async function request(method, path, status, role, body, headers = {}) {
@@ -73,20 +88,23 @@ try {
   await connectRedis();
   assert.deepEqual(await request("GET", "/health", 200), { status: "ok" });
   await Promise.all([attendanceSessionModel.init(), attendanceRecordModel.init(), lectureModel.init(), enrollmentModel.init()]);
-  const seed = () => {
-    const run = spawnSync(process.execPath, ["scripts/seed-demo.js"], { env: process.env, encoding: "utf8" });
+  const seed = (seedPassword) => {
+    const run = spawnSync(process.execPath, ["scripts/seed-demo.js"], {
+      env: { ...process.env, DEMO_ACCOUNT_PASSWORD: seedPassword },
+      encoding: "utf8",
+    });
     assert.equal(run.status, 0, run.stderr);
   };
-  seed();
+  seed(password);
   const before = await User.find().select("+password").sort("email");
   await User.updateOne({ email: "student@attendance.example.test" }, { $set: { firstName: "Preserved" } });
-  seed();
+  seed(randomBytes(18).toString("base64url"));
   const after = await User.find().select("+password").sort("email");
   assert.equal(after.length, 3);
   assert.deepEqual(after.map((user) => [String(user._id), user.password]), before.map((user) => [String(user._id), user.password]));
   assert.equal(after.find((user) => user.email === "student@attendance.example.test").firstName, "Preserved");
   for (const user of after) assert.match(user.password, /^\$2[aby]\$/);
-  console.log("PASS seeding is idempotent and preserves profiles");
+  console.log("PASS seeding is idempotent and preserves profiles and passwords");
 
   const adminRole = await Role.create({ name: "admin", description: "Reserved test role" });
   const additionalTeacher = await User.create({
@@ -113,6 +131,8 @@ try {
     assert.equal(data.user.faceDescriptor, undefined);
     identities[role] = data.user._id;
   }
+  const afterLogin = await User.find({ _id: { $in: before.map(({ _id }) => _id) } }).select("+password").sort("email");
+  assert.deepEqual(afterLogin.map(({ password: hash }) => hash), before.map(({ password: hash }) => hash));
   const previous = cookies.get("manager").get("refreshToken");
   await request("POST", "/api/auth/refresh", 200, "manager");
   assert.notEqual(cookies.get("manager").get("refreshToken"), previous);
@@ -126,7 +146,110 @@ try {
   await request("GET", "/api/role", 200, "manager");
   console.log("PASS login, token rotation, role boundaries and Admin isolation");
 
+  const invite = {
+    firstName: "Verification", lastName: "Invite", email: `invite-${suffix}@example.com`,
+    phoneNumber: `test:invite:${suffix}`, role: "student",
+  };
+  await request("POST", "/api/auth/register", 400, undefined, { ...invite, password });
+  await request("POST", "/api/auth/verify", 400, undefined, { token: "invalid" });
+  verificationWorker = startEmailWorker();
+  await verificationWorker.waitUntilReady();
+  const jobCompleted = once(verificationWorker, "completed", { signal: AbortSignal.timeout(15000) });
+  jobCompleted.catch(() => {});
+  const registered = await request("POST", "/api/people", 201, "manager", invite);
+  assert.equal(registered.data.isVerified, false);
+  assert.equal(registered.verificationQueued, true);
+  await request("POST", "/api/people", 409, "manager", invite);
+  const inviteCredentials = { email: invite.email, password: registered.initialPassword };
+  await request("POST", "/api/auth/login", 200, "invited", inviteCredentials);
+  await request("GET", "/api/attendance/dashboard", 403, "invited");
+  await jobCompleted;
+  assert.equal(verificationMessages.length, 1);
+  const message = verificationMessages[0];
+  assert.equal(message.to[0].email, invite.email);
+  const verificationLink = new URL(message.textContent.trim().split(/\s+/).at(-1));
+  assert.equal(verificationLink.origin, base);
+  assert.match(verificationLink.pathname, /^\/user-verification\/[^/]+$/);
+  await request("POST", "/api/auth/verify", 200, undefined, { token: decodeURIComponent(verificationLink.pathname.split("/").at(-1)) });
+  await request("POST", "/api/auth/login", 200, "invited", inviteCredentials);
+  await request("GET", "/api/attendance/dashboard", 200, "invited");
+  console.log("PASS invited account, duplicate prevention, required verification, Redis worker, and signed email link (provider transport intercepted)");
+
+  // The vector tests enrollment storage and API validation. Camera inference is tested separately.
+  const descriptor = Array.from({ length: 128 }, (_, index) => index / 128);
+  const signup = {
+    firstName: "Self", lastName: "Registration", email: `signup-${suffix}@example.test`,
+    phoneNumber: `test:signup:${suffix}`, password, faceDescriptor: descriptor, role: "manager",
+  };
+  const selfSignupEmail = once(verificationWorker, "completed", { signal: AbortSignal.timeout(15000) });
+  selfSignupEmail.catch(() => {});
+  const { data: { user: signupAccount } } = await request("POST", "/api/auth/register", 201, undefined, signup);
+  assert.equal(signupAccount.isVerified, false);
+  assert.equal(signupAccount.role, null);
+  assert.equal(signupAccount.hasFaceDescriptor, true);
+  assert.equal(signupAccount.faceDescriptor, undefined);
+  assert.equal(signupAccount.password, undefined);
+  await request("POST", "/api/auth/register", 409, undefined, signup);
+  await selfSignupEmail;
+  const signupMessage = verificationMessages.find((entry) => entry.to[0].email === signup.email);
+  assert.ok(signupMessage, "Self-registration must queue a verification email");
+  const signupLink = new URL(signupMessage.textContent.trim().split(/\s+/).at(-1));
+  await request("POST", "/api/auth/verify", 200, undefined, { token: decodeURIComponent(signupLink.pathname.split("/").at(-1)) });
+  const { data: { user: verifiedSignup } } = await request("POST", "/api/auth/login", 200, "signup", { email: signup.email, password });
+  assert.equal(verifiedSignup.isVerified, true);
+  assert.equal(verifiedSignup.role, null);
+  await request("GET", "/api/attendance/dashboard", 403, "signup");
+  console.log("PASS self-registration stores face enrollment, sends a signed link and requires an assigned role");
+  const previousAccess = cookies.get("invited").get("token");
+  const previousRefresh = cookies.get("invited").get("refreshToken");
+  const newPassword = randomBytes(18).toString("base64url");
+  await request("POST", "/api/auth/change-password", 401, "invited", { currentPassword: "wrong password", newPassword });
+  await request("POST", "/api/auth/change-password", 200, "invited", { currentPassword: inviteCredentials.password, newPassword });
+  await request("GET", "/api/auth/me", 401, undefined, undefined, { Authorization: `Bearer ${previousAccess}` });
+  await request("POST", "/api/auth/refresh", 401, undefined, undefined, { Cookie: `refreshToken=${previousRefresh}` });
+  await request("POST", "/api/auth/login", 401, undefined, inviteCredentials);
+  await request("POST", "/api/auth/login", 200, "invited", { email: invite.email, password: newPassword });
+  console.log("PASS authenticated password change revokes old access and refresh tokens");
+
+  const preResetAccess = cookies.get("invited").get("token");
+  const preResetRefresh = cookies.get("invited").get("refreshToken");
+  const resetMail = once(verificationWorker, "completed", { signal: AbortSignal.timeout(15000) });
+  resetMail.catch(() => {});
+  const unknownEmail = await request("POST", "/api/auth/forgot-password", 202, undefined, { email: "unknown@example.test" });
+  assert.deepEqual(
+    await request("POST", "/api/auth/forgot-password", 202, undefined, { email: invite.email }),
+    unknownEmail,
+  );
+  await resetMail;
+  const resetMessage = verificationMessages.find((message) => message.subject === "Reset your attendance password");
+  assert.equal(resetMessage?.to[0].email, invite.email);
+  const resetLink = new URL(resetMessage.textContent.trim().split(/\s+/).at(-1));
+  assert.equal(resetLink.origin, base);
+  assert.match(resetLink.pathname, /^\/reset-password\/[^/]+$/);
+  const resetToken = decodeURIComponent(resetLink.pathname.split("/").at(-1));
+  const replacementPassword = randomBytes(18).toString("base64url");
+  await request("POST", "/api/auth/reset-password", 400, undefined, { token: resetToken, newPassword: "short" });
+  await request("POST", "/api/auth/verify", 400, undefined, { token: resetToken });
+  await request("POST", "/api/auth/reset-password", 200, undefined, { token: resetToken, newPassword: replacementPassword });
+  await request("POST", "/api/auth/reset-password", 400, undefined, { token: resetToken, newPassword: newPassword });
+  await request("GET", "/api/auth/me", 401, undefined, undefined, { Authorization: `Bearer ${preResetAccess}` });
+  await request("POST", "/api/auth/refresh", 401, undefined, undefined, { Cookie: `refreshToken=${preResetRefresh}` });
+  await request("POST", "/api/auth/login", 401, undefined, { email: invite.email, password: newPassword });
+  await request("POST", "/api/auth/login", 200, "invited", { email: invite.email, password: replacementPassword });
+  await verificationWorker.close();
+  verificationWorker = undefined;
+  console.log("PASS emailed password reset is single-use, scoped to password reset, and revokes old sessions");
+
   const today = new Date().toISOString().slice(0, 10);
+  const leaveInput = { startDate: today, endDate: today, reason: "Campus appointment" };
+  const { data: leave } = await request("POST", "/api/leaves", 201, "student", leaveInput);
+  await request("POST", "/api/leaves", 409, "student", leaveInput);
+  await request("PATCH", `/api/leaves/${leave._id}`, 403, "student", { status: "approved", reason: "Approved" });
+  const { data: approvedLeave } = await request("PATCH", `/api/leaves/${leave._id}`, 200, "manager", { status: "approved", reason: "Approved" });
+  assert.equal(approvedLeave.status, "approved");
+  assert.equal((await request("GET", "/api/leaves", 200, "student")).data[0].status, "approved");
+  assert.equal((await request("GET", "/api/leaves", 200, "teacher")).data.length, 0);
+  console.log("PASS leave submission, overlap validation, manager approval and private records");
   const {data:program}=await request("POST","/api/academic/courses",201,"manager",{name:"Verification degree",code:"VERIFY"});
   const { data: semester } = await request("POST", "/api/semester/create", 201, "manager", {course:program._id,name:"Verification semester",startDate:today,endDate:new Date(Date.now()+86400000).toISOString().slice(0,10)});
   const { data: classroom } = await request("POST", "/api/class/create", 201, "manager", {course:program._id,semester:semester._id,name:"Verification classroom",section:"A",latitude:23.25,longitude:77.4,radius:100});
@@ -155,9 +278,27 @@ try {
   const lecture = await lectureModel.findOne({ course: course._id, type: "regular" });
   const { data: session } = await request("POST", "/api/session/start", 201, "teacher", { lectureId: lecture._id, method: "qr",latitude:23.25,longitude:77.4,accuracy:5,radius:100,durationMinutes:15 });
   assert.match(session.qrToken, /^[a-f0-9]{64}$/);
-  await request("POST", "/api/attendance/markattendance", 400, "student", { qrToken: session.qrToken });
-  await request("POST", "/api/attendance/markattendance", 422, "student", { qrToken: session.qrToken, latitude: 90, longitude: 10, accuracy:5 });
-  await request("POST", "/api/attendance/markattendance", 422, "student", { qrToken: session.qrToken, latitude: 23.25, longitude: 77.4, accuracy:5 });
+  const { data: rotatedSession } = await request("POST", `/api/session/${session._id}/refresh`, 200, "teacher");
+  assert.notEqual(rotatedSession.qrToken, session.qrToken);
+  const locationInput = { latitude: 23.25, longitude: 77.4, accuracy: 5 };
+  await request("POST", "/api/attendance/preflight", 410, "student", { ...locationInput, qrToken: session.qrToken });
+  const qrToken = rotatedSession.qrToken;
+  const { data: preflight } = await request("POST", "/api/attendance/preflight", 200, "student", { ...locationInput, qrToken });
+  assert.equal(preflight.distance, 0);
+  assert.equal(preflight.radius, 100);
+  await request("POST", "/api/attendance/preflight", 422, "student", { ...locationInput, qrToken, accuracy: 101 });
+  await request("POST", "/api/attendance/markattendance", 400, "student", { qrToken });
+  await request("POST", "/api/attendance/markattendance", 422, "student", { qrToken, latitude: 90, longitude: 10, accuracy: 5 });
+  await request("POST", "/api/attendance/markattendance", 422, "student", { ...locationInput, qrToken });
+  await request("POST", "/api/auth/enroll-face", 403, "teacher", { password, faceDescriptor: descriptor });
+  await request("POST", "/api/auth/enroll-face", 400, "student", { password, faceDescriptor: [] });
+  await request("POST", "/api/auth/enroll-face", 401, "student", { password: "wrong password", faceDescriptor: descriptor });
+  await request("POST", "/api/auth/enroll-face", 200, "student", { password, faceDescriptor: descriptor });
+  const { data: { user: enrolledStudent } } = await request("GET", "/api/auth/me", 200, "student");
+  assert.equal(enrolledStudent.hasFaceDescriptor, true);
+  assert.equal(enrolledStudent.faceDescriptor, undefined);
+  await request("POST", "/api/auth/enroll-face", 409, "student", { password, faceDescriptor: descriptor });
+  console.log("PASS profile face enrollment requires the student password and prevents replacement");
   await request("GET", `/api/attendance/roster/${session._id}`, 404, "other");
   await request("POST", `/api/session/${session._id}/close`, 404, "other");
   await request("POST", `/api/attendance/${session._id}/markmanual`, 403, "student", { studentId: identities.student, status: "present" });
@@ -171,7 +312,7 @@ try {
   }
   await request("POST", `/api/attendance/${session._id}/markmanual`, 200, "teacher", { studentId: identities.student, status: "absent" });
   await request("POST", `/api/attendance/${session._id}/markmanual`, 200, "teacher", { studentId: identities.student, status: "present" });
-  await request("POST", "/api/attendance/markattendance", 409, "student", { qrToken: session.qrToken, latitude: 23.25, longitude: 77.4, accuracy:5 });
+  await request("POST", "/api/attendance/markattendance", 409, "student", { ...locationInput, qrToken });
   await request("POST", `/api/session/${session._id}/close`, 200, "teacher");
   const { data: managerLectures } = await request("GET", `/api/lecture/semester/${semester._id}`, 200, "manager");
   assert.equal(managerLectures.find((row) => row._id === String(lecture._id)).attendanceSessionId, session._id);
@@ -191,6 +332,13 @@ try {
   }
   console.log("PASS logout revokes sessions");
 } finally {
+  await verificationWorker?.close();
+  const queue = getEmailQueue();
+  try {
+    await queue.obliterate({ force: true });
+  } finally {
+    await queue.close();
+  }
   if (redisClient.isReady) {
     await Promise.allSettled([...cookies.keys()].map((role) => request("POST", "/api/auth/logout", 200, role)));
     redisClient.destroy();

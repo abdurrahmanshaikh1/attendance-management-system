@@ -23,29 +23,29 @@ export default function Pagination({
 
     return (
         <div className="flex items-center justify-between mt-4 px-1">
-            <span className="text-xs text-[#a3b5c2]">
+            <span className="text-xs text-[var(--muted)]">
                 Showing{' '}
-                <span className="text-[#e9f2f5] font-semibold">{from}–{to}</span> of{' '}
-                <span className="text-[#e9f2f5] font-semibold">{total}</span> users
+                <span className="text-[var(--foreground)] font-semibold">{from}–{to}</span> of{' '}
+                <span className="text-[var(--foreground)] font-semibold">{total}</span> users
             </span>
 
             <div className="flex items-center gap-2">
                 <button
                     onClick={() => onPageChange(page - 1)}
                     disabled={page <= 1}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#a3b5c2] border border-[rgba(91,125,144,0.4)] hover:bg-[#1b2d3b] hover:text-[#e9f2f5] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[var(--muted)] border border-[rgba(91,125,144,0.4)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                     <ChevronLeft size={14} /> Previous
                 </button>
-                <span className="text-xs text-[#a3b5c2] px-1">
+                <span className="text-xs text-[var(--muted)] px-1">
                     Page{' '}
-                    <span className="text-[#70e1cc] font-bold">{page}</span>{' '}
+                    <span className="text-[var(--primary)] font-bold">{page}</span>{' '}
                     of {totalPages}
                 </span>
                 <button
                     onClick={() => onPageChange(page + 1)}
                     disabled={page >= totalPages}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#a3b5c2] border border-[rgba(91,125,144,0.4)] hover:bg-[#1b2d3b] hover:text-[#e9f2f5] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[var(--muted)] border border-[rgba(91,125,144,0.4)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                     Next <ChevronRight size={14} />
                 </button>

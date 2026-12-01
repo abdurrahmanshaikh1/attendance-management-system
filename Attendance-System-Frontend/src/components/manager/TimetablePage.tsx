@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import {
-  Plus, Trash2, X, CalendarDays, Zap, List, Grid3X3,
+  Plus, Trash2, X, CalendarDays, List, Grid3X3,
   AlertTriangle, Clock, BookOpen, MapPin, Sparkles, User, Users
 } from 'lucide-react';
 import { useSemesters } from '@/features/semester/hooks/useSemesterApi';
@@ -72,7 +72,7 @@ function courseCode(slot: TimetableSlot) {
 function teacherName(slot: TimetableSlot) {
   if (!slot.teacher) return '—';
   if (typeof slot.teacher === 'object') {
-    const t = slot.teacher as any;
+    const t = slot.teacher;
     if (t.name) return t.name;
     if (t.firstName || t.lastName) return `${t.firstName || ''} ${t.lastName || ''}`.trim();
     if (t.email) return t.email.split('@')[0] || t.email;
@@ -83,7 +83,7 @@ function teacherName(slot: TimetableSlot) {
 function classNameStr(slot: TimetableSlot) {
   if (!slot.class) return '—';
   if (typeof slot.class === 'object') {
-    const c = slot.class as any;
+    const c = slot.class;
     const baseName = c.name || c.className;
     if (baseName && c.section) return `${baseName} (${c.section})`;
     if (baseName) return baseName;
@@ -99,8 +99,8 @@ function timeToMinutes(t: string) {
 
 /* ─── Input / Label common styles ───────────────────────────────────── */
 const inputCls =
-  'w-full bg-[#101c27] border border-[rgba(91,125,144,0.35)] rounded-lg px-3 py-2.5 text-sm text-[#e9f2f5] placeholder:text-[#a3b5c2] focus:outline-none focus:border-[rgba(112,225,204,0.45)] transition-all';
-const labelCls = 'block text-[10px] font-semibold tracking-widest uppercase text-[#a3b5c2] mb-1.5';
+  'w-full bg-[var(--surface)] border border-[rgba(91,125,144,0.35)] rounded-lg px-3 py-2.5 text-sm text-[var(--foreground)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[rgba(112,225,204,0.45)] transition-all';
+const labelCls = 'block text-[10px] font-semibold tracking-widest uppercase text-[var(--muted)] mb-1.5';
 
 /* ─── Add Slot Modal ────────────────────────────────────────────────── */
 interface AddSlotModalProps {
@@ -129,16 +129,16 @@ function AddSlotModal({ semesterId, courses, classes, teachers, onClose, onSave,
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md bg-[#152431] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.6)] border border-[rgba(112,225,204,0.08)] max-h-[90vh] overflow-y-auto">
+      <div className="relative w-full max-w-md bg-[var(--surface)] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.6)] border border-[rgba(112,225,204,0.08)] max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-[rgba(91,125,144,0.3)] sticky top-0 bg-[#152431] z-10">
+        <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-[rgba(91,125,144,0.3)] sticky top-0 bg-[var(--surface)] z-10">
           <div>
-            <h2 className="text-base font-bold text-[#e9f2f5] flex items-center gap-2">
-              <CalendarDays size={16} className="text-[#70e1cc]" /> Add Timetable Slot
+            <h2 className="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
+              <CalendarDays size={16} className="text-[var(--primary)]" /> Add Timetable Slot
             </h2>
-            <p className="text-xs text-[#a3b5c2] mt-0.5">Fill in slot details below</p>
+            <p className="text-xs text-[var(--muted)] mt-0.5">Fill in slot details below</p>
           </div>
-          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#1b2d3b] text-[#a3b5c2] hover:text-[#e9f2f5] transition-colors">
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg bg-[var(--surface-secondary)] text-[var(--muted)] hover:text-[var(--foreground)] transition-colors">
             <X size={16} />
           </button>
         </div>
@@ -196,10 +196,10 @@ function AddSlotModal({ semesterId, courses, classes, teachers, onClose, onSave,
           </div>
         </div>
         {/* Footer */}
-        <div className="px-6 pb-6 flex gap-3 sticky bottom-0 bg-[#152431] pt-4 border-t border-[rgba(91,125,144,0.3)]">
-          <button onClick={onClose} className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-[#a3b5c2] border border-[rgba(91,125,144,0.4)] hover:bg-[#1b2d3b] hover:text-[#e9f2f5] transition-all">Cancel</button>
+        <div className="px-6 pb-6 flex gap-3 sticky bottom-0 bg-[var(--surface)] pt-4 border-t border-[rgba(91,125,144,0.3)]">
+          <button onClick={onClose} className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-[var(--muted)] border border-[rgba(91,125,144,0.4)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] transition-all">Cancel</button>
           <button onClick={() => onSave(form)} disabled={!isValid || isSaving}
-            className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[#70e1cc] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none">
+            className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[var(--primary)] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none">
             {isSaving ? 'Saving…' : 'Add Slot'}
           </button>
         </div>
@@ -213,18 +213,18 @@ function GenerateModal({ onClose, onConfirm, isLoading }: { onClose: () => void;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-sm bg-[#152431] rounded-2xl p-6 border border-[rgba(255,209,102,0.18)] shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
+      <div className="relative w-full max-w-sm bg-[var(--surface)] rounded-2xl p-6 border border-[rgba(255,209,102,0.18)] shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
         <div className="w-12 h-12 rounded-full bg-[rgba(255,209,102,0.12)] flex items-center justify-center mx-auto mb-4">
           <AlertTriangle size={22} className="text-[#ffd166]" />
         </div>
-        <h3 className="text-base font-bold text-[#e9f2f5] text-center">Generate Lectures?</h3>
-        <p className="text-sm text-[#a3b5c2] text-center mt-2 mb-6 leading-relaxed">
-          This will create <span className="text-[#e9f2f5] font-semibold">lecture records</span> for all timetable slots across the entire semester. Existing records won't be duplicated, but this action may take a moment.
+        <h3 className="text-base font-bold text-[var(--foreground)] text-center">Generate Lectures?</h3>
+        <p className="text-sm text-[var(--muted)] text-center mt-2 mb-6 leading-relaxed">
+          This will create <span className="text-[var(--foreground)] font-semibold">lecture records</span> for all timetable slots across the entire semester. Existing records won&apos;t be duplicated, but this action may take a moment.
         </p>
         <div className="flex gap-3">
-          <button onClick={onClose} className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-[#a3b5c2] border border-[rgba(91,125,144,0.4)] hover:bg-[#1b2d3b] transition-all">Cancel</button>
+          <button onClick={onClose} className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-[var(--muted)] border border-[rgba(91,125,144,0.4)] hover:bg-[var(--surface-secondary)] transition-all">Cancel</button>
           <button onClick={onConfirm} disabled={isLoading}
-            className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-[#152431] bg-gradient-to-r from-[#68fadd] to-[#00bea3] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(104,250,221,0.3)] transition-all disabled:opacity-50">
+            className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-[var(--surface)] bg-gradient-to-r from-[var(--success)] to-[#00bea3] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(104,250,221,0.3)] transition-all disabled:opacity-50">
             {isLoading ? 'Generating…' : '✓ Confirm'}
           </button>
         </div>
@@ -251,8 +251,8 @@ function ListView({ slots, onDelete, isDeleting }: { slots: TimetableSlot[]; onD
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-4">
         <div className="text-5xl">📅</div>
-        <p className="text-[#e9f2f5] font-semibold text-base">No slots added yet</p>
-        <p className="text-[#a3b5c2] text-sm">Add your first timetable slot using the button above.</p>
+        <p className="text-[var(--foreground)] font-semibold text-base">No slots added yet</p>
+        <p className="text-[var(--muted)] text-sm">Add your first timetable slot using the button above.</p>
       </div>
     );
   }
@@ -268,24 +268,24 @@ function ListView({ slots, onDelete, isDeleting }: { slots: TimetableSlot[]; onD
             <div className="px-5 py-3 flex items-center gap-2.5" style={{ background: dc.bg, borderBottom: `1px solid ${dc.border}` }}>
               <div className="w-2 h-2 rounded-full" style={{ background: dc.text, boxShadow: `0 0 6px ${dc.text}` }} />
               <span className="text-sm font-bold tracking-wide" style={{ color: dc.text }}>{day}</span>
-              <span className="ml-auto text-xs font-medium text-[#a3b5c2] bg-[rgba(0,0,0,0.2)] px-2 py-0.5 rounded-full">
+              <span className="ml-auto text-xs font-medium text-[var(--muted)] bg-[rgba(0,0,0,0.2)] px-2 py-0.5 rounded-full">
                 {daySlots.length} slot{daySlots.length !== 1 ? 's' : ''}
               </span>
             </div>
             {/* Rows */}
-            <div className="bg-[#152431]">
+            <div className="bg-[var(--surface)]">
               {daySlots.map((slot, idx) => (
                 <div key={slot._id}
-                  className={`flex flex-wrap items-center gap-4 px-5 py-3.5 hover:bg-[#1b2d3b] transition-colors group ${idx !== daySlots.length - 1 ? 'border-b border-[rgba(91,125,144,0.12)]' : ''}`}>
+                  className={`flex flex-wrap items-center gap-4 px-5 py-3.5 hover:bg-[var(--surface-secondary)] transition-colors group ${idx !== daySlots.length - 1 ? 'border-b border-[rgba(91,125,144,0.12)]' : ''}`}>
                   {/* Time */}
                   <div className="flex items-center gap-1.5 shrink-0 w-32">
-                    <Clock size={13} className="text-[#a3b5c2]" />
+                    <Clock size={13} className="text-[var(--muted)]" />
                     <span className="text-xs font-mono text-[#cac4d3]">{slot.startTime} – {slot.endTime}</span>
                   </div>
                   {/* Course */}
                   <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                    <BookOpen size={13} className="text-[#a3b5c2] shrink-0" />
-                    <span className="text-sm font-medium text-[#e9f2f5] truncate">{courseName(slot)}</span>
+                    <BookOpen size={13} className="text-[var(--muted)] shrink-0" />
+                    <span className="text-sm font-medium text-[var(--foreground)] truncate">{courseName(slot)}</span>
                     {courseCode(slot) && (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0" style={{ background: dc.bg, color: dc.text, border: `1px solid ${dc.border}` }}>
                         {courseCode(slot)}
@@ -293,16 +293,16 @@ function ListView({ slots, onDelete, isDeleting }: { slots: TimetableSlot[]; onD
                     )}
                   </div>
                   {/* Class */}
-                  <div className="flex items-center gap-1.5 text-sm text-[#a3b5c2] w-32 truncate shrink-0">
+                  <div className="flex items-center gap-1.5 text-sm text-[var(--muted)] w-32 truncate shrink-0">
                     <Users size={12} /> {classNameStr(slot)}
                   </div>
                   {/* Teacher */}
-                  <div className="flex items-center gap-1.5 text-sm text-[#a3b5c2] w-40 truncate shrink-0">
+                  <div className="flex items-center gap-1.5 text-sm text-[var(--muted)] w-40 truncate shrink-0">
                     <User size={12} /> {teacherName(slot)}
                   </div>
                   {/* Room badge */}
-                  <div className="flex items-center gap-1 bg-[#101c27] border border-[rgba(91,125,144,0.3)] px-2.5 py-1 rounded-full shrink-0">
-                    <MapPin size={11} className="text-[#a3b5c2]" />
+                  <div className="flex items-center gap-1 bg-[var(--surface)] border border-[rgba(91,125,144,0.3)] px-2.5 py-1 rounded-full shrink-0">
+                    <MapPin size={11} className="text-[var(--muted)]" />
                     <span className="text-[11px] font-medium text-[#cac4d3]">{slot.room || '—'}</span>
                   </div>
                   {/* Delete */}
@@ -333,7 +333,7 @@ function WeeklyGrid({ slots }: { slots: TimetableSlot[] }) {
   }, [slots]);
 
   return (
-    <div className="bg-[#152431] rounded-xl border border-[rgba(91,125,144,0.15)] overflow-x-auto">
+    <div className="bg-[var(--surface)] rounded-xl border border-[rgba(91,125,144,0.15)] overflow-x-auto">
       <div className="min-w-[1000px]">
         {/* Header row */}
         <div className="grid border-b border-[rgba(91,125,144,0.2)]" style={{ gridTemplateColumns: '64px repeat(7, 1fr)' }}>
@@ -350,7 +350,7 @@ function WeeklyGrid({ slots }: { slots: TimetableSlot[] }) {
           return (
             <div key={hour} className="grid border-b border-[rgba(91,125,144,0.08)]" style={{ gridTemplateColumns: '64px repeat(7, 1fr)', minHeight: 64 }}>
               <div className="flex items-start justify-end pr-3 pt-1.5">
-                <span className="text-[10px] font-mono text-[#a3b5c2]">{label}</span>
+                <span className="text-[10px] font-mono text-[var(--muted)]">{label}</span>
               </div>
               {DAYS.map((day, i) => {
                 const daySlots = slots.filter(s => {
@@ -387,7 +387,7 @@ export default function TimetablePage() {
   const { data: semestersData } = useSemesters();
   const semesterList = useMemo(() => {
     if (!semestersData) return [];
-    return Array.isArray(semestersData) ? semestersData : (semestersData as any).data ?? [];
+    return semestersData;
   }, [semestersData]);
 
   // Fetch all courses
@@ -397,7 +397,7 @@ export default function TimetablePage() {
   });
   const courseList: { _id: string; name: string; code: string }[] = useMemo(() => {
     if (!coursesData) return [];
-    return Array.isArray(coursesData) ? coursesData : (coursesData as any).data ?? [];
+    return Array.isArray(coursesData) ? coursesData : (coursesData).data ?? [];
   }, [coursesData]);
 
   // Fetch all classes
@@ -407,7 +407,7 @@ export default function TimetablePage() {
   });
   const classList = useMemo(() => {
     if (!classesData) return [];
-    return Array.isArray(classesData) ? classesData : (classesData as any).data ?? [];
+    return Array.isArray(classesData) ? classesData : (classesData).data ?? [];
   }, [classesData]);
 
   // Fetch all teachers
@@ -417,7 +417,7 @@ export default function TimetablePage() {
   });
   const teacherList = useMemo(() => {
     if (!teachersData) return [];
-    return Array.isArray(teachersData) ? teachersData : (teachersData as any).data ?? [];
+    return Array.isArray(teachersData) ? teachersData : (teachersData).data ?? [];
   }, [teachersData]);
 
   const [selectedSemesterId, setSelectedSemesterId] = useState('');
@@ -439,7 +439,7 @@ export default function TimetablePage() {
     if (!slotsData) return [];
     if (Array.isArray(slotsData)) return slotsData;
     // API returns { success: true, data: [...] }
-    const inner = (slotsData as any).data;
+    const inner = (slotsData).data;
     return Array.isArray(inner) ? inner : [];
   }, [slotsData]);
 
@@ -458,8 +458,8 @@ export default function TimetablePage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
         <div className="text-6xl">📅</div>
-        <p className="text-[#e9f2f5] font-semibold text-lg">No semester selected</p>
-        <p className="text-[#a3b5c2] text-sm">Please select a semester to view the timetable.</p>
+        <p className="text-[var(--foreground)] font-semibold text-lg">No semester selected</p>
+        <p className="text-[var(--muted)] text-sm">Please select a semester to view the timetable.</p>
       </div>
     );
   }
@@ -469,18 +469,18 @@ export default function TimetablePage() {
       {/* ── Header ──────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between mb-6">
         <div>
-          <h1 className="text-[28px] font-bold text-[#e9f2f5] tracking-tight">Timetable</h1>
-          <p className="text-sm text-[#a3b5c2] mt-1">Manage timetable slots by semester</p>
+          <h1 className="text-[28px] font-bold text-[var(--foreground)] tracking-tight">Timetable</h1>
+          <p className="text-sm text-[var(--muted)] mt-1">Manage timetable slots by semester</p>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[#70e1cc] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all">
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[var(--primary)] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all">
             <Plus size={15} /> Add Slot
           </button>
           <button
             onClick={() => setShowGenerateModal(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-[#152431] bg-gradient-to-r from-[#68fadd] to-[#00bea3] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(104,250,221,0.3)] transition-all">
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-[var(--surface)] bg-gradient-to-r from-[var(--success)] to-[#00bea3] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(104,250,221,0.3)] transition-all">
             <Sparkles size={15} /> Generate Lectures
           </button>
         </div>
@@ -490,24 +490,24 @@ export default function TimetablePage() {
       <div className="flex items-center justify-between mb-5">
         {/* Semester dropdown */}
         <div className="relative">
-          <CalendarDays size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3b5c2] pointer-events-none" />
+          <CalendarDays size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none" />
           <select
             value={activeSemesterId}
             onChange={e => setSelectedSemesterId(e.target.value)}
-            className="bg-[#101c27] border border-transparent rounded-lg pl-9 pr-8 py-2.5 text-sm text-[#e9f2f5] focus:outline-none focus:bg-[#1b2d3b] focus:border-[rgba(112,225,204,0.25)] transition-all appearance-none cursor-pointer">
-            {semesterList.map((s: any) => (
+            className="bg-[var(--surface)] border border-transparent rounded-lg pl-9 pr-8 py-2.5 text-sm text-[var(--foreground)] focus:outline-none focus:bg-[var(--surface-secondary)] focus:border-[rgba(112,225,204,0.25)] transition-all appearance-none cursor-pointer">
+            {semesterList.map((s) => (
               <option key={s._id} value={s._id}>{s.name}</option>
             ))}
           </select>
         </div>
 
         {/* View toggle */}
-        <div className="flex items-center bg-[#101c27] rounded-lg p-1 border border-[rgba(91,125,144,0.25)]">
+        <div className="flex items-center bg-[var(--surface)] rounded-lg p-1 border border-[rgba(91,125,144,0.25)]">
           {(['list', 'grid'] as const).map(mode => (
             <button key={mode} onClick={() => setViewMode(mode)}
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all ${viewMode === mode
-                ? 'bg-gradient-to-r from-[rgba(112,225,204,0.18)] to-[rgba(39,157,152,0.12)] text-[#70e1cc] shadow-[inset_0_0_0_1px_rgba(112,225,204,0.2)]'
-                : 'text-[#a3b5c2] hover:text-[#e9f2f5]'}`}>
+                ? 'bg-gradient-to-r from-[rgba(112,225,204,0.18)] to-[rgba(39,157,152,0.12)] text-[var(--primary)] shadow-[inset_0_0_0_1px_rgba(112,225,204,0.2)]'
+                : 'text-[var(--muted)] hover:text-[var(--foreground)]'}`}>
               {mode === 'list' ? <List size={13} /> : <Grid3X3 size={13} />}
               {mode === 'list' ? 'List View' : 'Weekly Grid'}
             </button>
@@ -518,8 +518,8 @@ export default function TimetablePage() {
       {/* ── Content ─────────────────────────────────────────────────── */}
       {isPending ? (
         <div className="flex items-center justify-center py-20">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#70e1cc]" />
-          <span className="ml-3 text-[#a3b5c2] text-sm">Loading timetable…</span>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--primary)]" />
+          <span className="ml-3 text-[var(--muted)] text-sm">Loading timetable…</span>
         </div>
       ) : viewMode === 'list' ? (
         <ListView slots={slots} onDelete={handleDelete} isDeleting={isDeleting} />

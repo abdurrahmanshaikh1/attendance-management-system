@@ -98,8 +98,8 @@ export default function UsersPage() {
     if (isPending) {
         return (
             <div className="flex items-center justify-center h-64 gap-3">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#70e1cc]" />
-                <span className="text-[#a3b5c2] text-sm font-medium tracking-wide">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--primary)]" />
+                <span className="text-[var(--muted)] text-sm font-medium tracking-wide">
                     Loading users…
                 </span>
             </div>
@@ -120,8 +120,8 @@ export default function UsersPage() {
             {/* Header */}
             <div className="flex items-start justify-between mb-6">
                 <div>
-                    <h1 className="text-[28px] font-bold text-[#e9f2f5] tracking-tight">Users</h1>
-                    <p className="text-sm text-[#a3b5c2] mt-1">
+                    <h1 className="text-[28px] font-bold text-[var(--foreground)] tracking-tight">Users</h1>
+                    <p className="text-sm text-[var(--muted)] mt-1">
                         Manage all users and assign their roles
                     </p>
                 </div>
@@ -129,15 +129,15 @@ export default function UsersPage() {
 
             {/* Stats chips */}
             <div className="flex gap-3 mb-5 flex-wrap">
-                <div className="bg-[#152431] rounded-lg px-5 py-2.5 flex items-center gap-2.5">
-                    <Users size={15} className="text-[#70e1cc]" />
-                    <span className="text-xl font-bold text-[#e9f2f5]">{total}</span>
-                    <span className="text-xs text-[#a3b5c2]">Total Users</span>
+                <div className="bg-[var(--surface)] rounded-lg px-5 py-2.5 flex items-center gap-2.5">
+                    <Users size={15} className="text-[var(--primary)]" />
+                    <span className="text-xl font-bold text-[var(--foreground)]">{total}</span>
+                    <span className="text-xs text-[var(--muted)]">Total Users</span>
                 </div>
-                <div className="bg-[#152431] rounded-lg px-5 py-2.5 flex items-center gap-2.5">
-                    <span className="w-2 h-2 rounded-full bg-[#68fadd] shrink-0" />
-                    <span className="text-xl font-bold text-[#e9f2f5]">{verifiedCount}</span>
-                    <span className="text-xs text-[#a3b5c2]">Verified (this page)</span>
+                <div className="bg-[var(--surface)] rounded-lg px-5 py-2.5 flex items-center gap-2.5">
+                    <span className="w-2 h-2 rounded-full bg-[var(--success)] shrink-0" />
+                    <span className="text-xl font-bold text-[var(--foreground)]">{verifiedCount}</span>
+                    <span className="text-xs text-[var(--muted)]">Verified (this page)</span>
                 </div>
             </div>
 
@@ -146,10 +146,10 @@ export default function UsersPage() {
                 <div className="relative max-w-xs w-full">
                     <Search
                         size={15}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3b5c2] pointer-events-none"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
                     />
                     <input
-                        className="w-full bg-[#101c27] border border-transparent rounded-lg pl-9 pr-3 py-2.5 text-sm text-[#e9f2f5] placeholder:text-[#a3b5c2] focus:outline-none focus:bg-[#1b2d3b] focus:border-[rgba(112,225,204,0.25)] transition-all"
+                        className="w-full bg-[var(--surface)] border border-transparent rounded-lg pl-9 pr-3 py-2.5 text-sm text-[var(--foreground)] placeholder:text-[var(--muted)] focus:outline-none focus:bg-[var(--surface-secondary)] focus:border-[rgba(112,225,204,0.25)] transition-all"
                         placeholder="Search by name or email…"
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
@@ -157,7 +157,7 @@ export default function UsersPage() {
                 </div>
                 <button
                     type="submit"
-                    className="px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[#70e1cc] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all"
+                    className="px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[var(--primary)] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all"
                 >
                     Search
                 </button>
@@ -169,7 +169,7 @@ export default function UsersPage() {
                             setSearchInput('');
                             setPage(1);
                         }}
-                        className="px-4 py-2.5 rounded-lg text-sm font-semibold text-[#a3b5c2] border border-[rgba(91,125,144,0.4)] hover:bg-[#1b2d3b] hover:text-[#e9f2f5] transition-all"
+                        className="px-4 py-2.5 rounded-lg text-sm font-semibold text-[var(--muted)] border border-[rgba(91,125,144,0.4)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] transition-all"
                     >
                         Clear
                     </button>

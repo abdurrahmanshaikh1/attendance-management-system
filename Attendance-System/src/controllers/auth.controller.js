@@ -76,6 +76,23 @@ export default {
     res.json({ success: true });
   },
 
+  async requestPasswordReset(req, res) {
+    await users.requestPasswordReset(req.body?.email);
+    res.status(202).json({ success: true });
+  },
+
+  async resetPassword(req, res) {
+    await users.resetPassword(req.body?.token, req.body?.newPassword);
+    res.json({ success: true });
+  },
+
+  async changePassword(req, res) {
+    await users.changePassword(req.userId, req.body?.currentPassword, req.body?.newPassword);
+    res.clearCookie("token", authCookieOptions());
+    res.clearCookie("refreshToken", authCookieOptions());
+    res.json({ success: true });
+  },
+
   async logout(req, res) {
     await revokeSession(readAccessToken(req), req.cookies?.refreshToken);
     res.clearCookie("token", authCookieOptions());

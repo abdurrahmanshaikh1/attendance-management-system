@@ -21,20 +21,20 @@ export default function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="w-full shrink-0 flex flex-col bg-[#101c27] px-4 py-4 border-b md:w-[240px] md:sticky md:top-0 md:h-screen md:overflow-y-auto md:py-6 border-r border-[rgba(112,225,204,0.06)]">
+    <aside className="w-full shrink-0 flex flex-col bg-[var(--surface)] px-4 py-4 border-b md:w-[240px] md:sticky md:top-0 md:h-screen md:overflow-y-auto md:py-6 border-r border-[rgba(112,225,204,0.06)]">
       {/* Logo */}
       <div className="flex items-center gap-3 px-3 pb-7">
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#70e1cc] to-[#279d98]">
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-[var(--primary)] to-[#279d98]">
           <ScanFace size={20} color="#fff" />
         </div>
-        <span className="text-xl font-bold bg-gradient-to-r from-[#70e1cc] to-[#68fadd] bg-clip-text text-transparent tracking-tight">
+        <span className="text-xl font-bold bg-gradient-to-r from-[var(--primary)] to-[var(--success)] bg-clip-text text-transparent tracking-tight">
           AttendAI
         </span>
       </div>
 
       {/* Nav */}
       <nav className="flex flex-col gap-1 flex-1">
-        <span className="text-[10px] font-semibold tracking-widest uppercase text-[#a3b5c2] px-3 py-2">Menu</span>
+        <span className="text-[10px] font-semibold tracking-widest uppercase text-[var(--muted)] px-3 py-2">Menu</span>
 
         {navItems.map((item) => {
           const href = item.id === 'dashboard' ? '/teacher' : `/teacher/${item.id}`;
@@ -46,8 +46,8 @@ export default function Sidebar() {
               href={href}
               className={`flex items-center gap-3 px-[14px] py-[11px] rounded-[10px] text-sm font-medium w-full text-left transition-all duration-150 cursor-pointer border-none
                 ${isActive
-                  ? 'bg-gradient-to-r from-[rgba(112,225,204,0.18)] to-[rgba(39,157,152,0.12)] text-[#70e1cc] shadow-[inset_0_0_0_1px_rgba(112,225,204,0.12)]'
-                  : 'text-[#a3b5c2] hover:bg-[#152431] hover:text-[#e9f2f5]'
+                  ? 'bg-gradient-to-r from-[rgba(112,225,204,0.18)] to-[rgba(39,157,152,0.12)] text-[var(--primary)] shadow-[inset_0_0_0_1px_rgba(112,225,204,0.12)]'
+                  : 'text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--foreground)]'
                 }`}
             >
               <span className="w-5 h-5 shrink-0">{item.icon}</span>
@@ -56,8 +56,8 @@ export default function Sidebar() {
           );
         })}
 
-        <span className="text-[10px] font-semibold tracking-widest uppercase text-[#a3b5c2] px-3 pt-6 pb-2">System</span>
-        <Link href="/profile"  className="flex items-center gap-3 px-[14px] py-[11px] rounded-[10px] text-sm font-medium text-[#a3b5c2] hover:bg-[#152431] hover:text-[#e9f2f5] transition-all w-full text-left">
+        <span className="text-[10px] font-semibold tracking-widest uppercase text-[var(--muted)] px-3 pt-6 pb-2">System</span>
+        <Link href="/profile"  className="flex items-center gap-3 px-[14px] py-[11px] rounded-[10px] text-sm font-medium text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--foreground)] transition-all w-full text-left">
           <Settings size={18} /> Profile
         </Link>
         
@@ -72,8 +72,8 @@ export default function Sidebar() {
           SJ
         </div>
         <div>
-          <div className="text-[13px] font-semibold text-[#e9f2f5]">Dr. Sarah Johnson</div>
-          <div className="text-[11px] text-[#a3b5c2]">Professor · CS Dept.</div>
+          <div className="text-[13px] font-semibold text-[var(--foreground)]">Dr. Sarah Johnson</div>
+          <div className="text-[11px] text-[var(--muted)]">Professor · CS Dept.</div>
         </div>
       </div>
     </aside>

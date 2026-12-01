@@ -11,12 +11,15 @@ try {
     if (!config[name]) throw new Error(`Set ${name} before starting the server.`);
   }
   if (config.JWT_SECRET === config.REFRESH_SECRET) throw new Error("Use distinct JWT secrets.");
+  if (process.env.NODE_ENV === "production" && new URL(config.FRONTEND_URL).protocol !== "https:") {
+    throw new Error("Set FRONTEND_URL to the production HTTPS frontend origin.");
+  }
   await connecDb();
   await connectRedis();
   if (config.BREVO_API_KEY && config.BREVO_SENDER_EMAIL) startEmailWorker();
   let expiring=false;
   setInterval(async()=>{if(expiring)return;expiring=true;try{const expired=await attendanceSessionModel.find({status:"open",expiresAt:{$lte:new Date()}}).select("_id").limit(50);for(const s of expired)await new SessionService().closeSession(s._id);}catch(error){console.error("Session expiry processing failed",error.name);}finally{expiring=false;}},15000).unref();
-  app.listen(config.PORT, () => console.log(`Attendance API listening on port ${config.PORT}`));
+  app.listen(config.PORT, process.env.LISTEN_HOST, () => console.log(`Attendance API listening on port ${config.PORT}`));
 } catch (error) {
   console.error(error.message);
   process.exit(1);

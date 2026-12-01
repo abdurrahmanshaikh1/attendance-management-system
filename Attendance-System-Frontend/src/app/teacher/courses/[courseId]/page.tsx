@@ -121,22 +121,22 @@ export default function CourseClassesPage() {
   return (
     <div>
       {/* ── Breadcrumb ───────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-2 text-sm text-[#a3b5c2] mb-6">
-        <Link href="/teacher/courses" className="flex items-center gap-1.5 hover:text-[#70e1cc] transition-colors">
+      <div className="flex items-center gap-2 text-sm text-[var(--muted)] mb-6">
+        <Link href="/teacher/courses" className="flex items-center gap-1.5 hover:text-[var(--primary)] transition-colors">
           <ArrowLeft size={14} /> My Courses
         </Link>
         <ChevronRight size={14} className="opacity-50" />
-        <span className="text-[#e9f2f5] font-medium">{meta.code} – {meta.name}</span>
+        <span className="text-[var(--foreground)] font-medium">{meta.code} – {meta.name}</span>
       </div>
 
       {/* ── Header ───────────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between mb-7">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold tracking-widest uppercase bg-[rgba(112,225,204,0.12)] text-[#70e1cc] border border-[rgba(112,225,204,0.2)] mb-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold tracking-widest uppercase bg-[rgba(112,225,204,0.12)] text-[var(--primary)] border border-[rgba(112,225,204,0.2)] mb-3">
             <BookOpen size={11} /> {meta.code}
           </div>
-          <h1 className="text-[26px] font-bold text-[#e9f2f5] tracking-tight">{meta.name}</h1>
-          <p className="text-sm text-[#a3b5c2] mt-1">
+          <h1 className="text-[26px] font-bold text-[var(--foreground)] tracking-tight">{meta.name}</h1>
+          <p className="text-sm text-[var(--muted)] mt-1">
             {classes.length} class section{classes.length !== 1 ? 's' : ''} · select one to view its student roster
           </p>
         </div>
@@ -145,9 +145,9 @@ export default function CourseClassesPage() {
       {/* ── Class cards ──────────────────────────────────────────────────── */}
       {classes.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-52 border-2 border-dashed border-[rgba(112,225,204,0.15)] rounded-2xl text-center">
-          <Layers size={28} className="text-[#a3b5c2] mb-3" />
-          <div className="text-[#e9f2f5] font-semibold">No classes found</div>
-          <div className="text-sm text-[#a3b5c2] mt-1">This course has no sections assigned yet.</div>
+          <Layers size={28} className="text-[var(--muted)] mb-3" />
+          <div className="text-[var(--foreground)] font-semibold">No classes found</div>
+          <div className="text-sm text-[var(--muted)] mt-1">This course has no sections assigned yet.</div>
         </div>
       ) : (
         <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
@@ -155,7 +155,7 @@ export default function CourseClassesPage() {
             <Link
               key={cls._id}
               href={`/teacher/courses/${courseId}/classes/${cls._id}`}
-              className="group relative overflow-hidden bg-[#152431] rounded-2xl p-6 border border-[rgba(91,125,144,0.2)] hover:border-[rgba(112,225,204,0.3)] hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(39,157,152,0.12)] transition-all duration-200 block"
+              className="group relative overflow-hidden bg-[var(--surface)] rounded-2xl p-6 border border-[rgba(91,125,144,0.2)] hover:border-[rgba(112,225,204,0.3)] hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(39,157,152,0.12)] transition-all duration-200 block"
             >
               {/* glow */}
               <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-2xl pointer-events-none"
@@ -163,32 +163,32 @@ export default function CourseClassesPage() {
 
               {/* section badge + arrow */}
               <div className="flex items-start justify-between mb-4">
-                <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-gradient-to-br from-[rgba(104,250,221,0.18)] to-[rgba(86,235,207,0.1)] text-[#68fadd] border border-[rgba(104,250,221,0.15)] text-sm font-bold shrink-0">
+                <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-gradient-to-br from-[rgba(104,250,221,0.18)] to-[rgba(86,235,207,0.1)] text-[var(--success)] border border-[rgba(104,250,221,0.15)] text-sm font-bold shrink-0">
                   {cls.section}
                 </div>
-                <ChevronRight size={18} className="text-[#a3b5c2] group-hover:text-[#70e1cc] transition-colors mt-1 shrink-0" />
+                <ChevronRight size={18} className="text-[var(--muted)] group-hover:text-[var(--primary)] transition-colors mt-1 shrink-0" />
               </div>
 
               {/* name */}
-              <div className="text-[15px] font-semibold text-[#e9f2f5] mb-1 group-hover:text-white transition-colors">
+              <div className="text-[15px] font-semibold text-[var(--foreground)] mb-1 group-hover:text-white transition-colors">
                 {cls.name}
               </div>
 
               {/* schedule */}
-              <div className="flex items-center gap-1.5 text-[12px] text-[#a3b5c2] mb-4">
+              <div className="flex items-center gap-1.5 text-[12px] text-[var(--muted)] mb-4">
                 <Calendar size={11} /> {cls.schedule.days.join(', ')} &nbsp;·&nbsp;
                 <Clock size={11} /> {cls.schedule.from} – {cls.schedule.to}
               </div>
 
               {/* room */}
-              <div className="flex items-center gap-1.5 text-[12px] text-[#a3b5c2] mb-4">
-                <MapPin size={11} className="text-[#70e1cc]" /> {cls.room}
+              <div className="flex items-center gap-1.5 text-[12px] text-[var(--muted)] mb-4">
+                <MapPin size={11} className="text-[var(--primary)]" /> {cls.room}
               </div>
 
               {/* attendance bar */}
               <div className="mb-4">
                 <div className="flex justify-between items-center mb-1.5">
-                  <span className="text-[11px] text-[#a3b5c2]">Avg Attendance</span>
+                  <span className="text-[11px] text-[var(--muted)]">Avg Attendance</span>
                   <span className="text-[11px] font-bold" style={{ color: attColor(cls.avgAttendance) }}>
                     {cls.avgAttendance}%
                   </span>
@@ -200,14 +200,14 @@ export default function CourseClassesPage() {
 
               {/* footer */}
               <div className="flex items-center justify-between pt-3 border-t border-[rgba(91,125,144,0.3)]">
-                <span className="flex items-center gap-1.5 text-[12px] text-[#a3b5c2]">
-                  <Users size={12} className="text-[#68fadd]" /> {cls.studentCount} students
+                <span className="flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
+                  <Users size={12} className="text-[var(--success)]" /> {cls.studentCount} students
                 </span>
-                <span className="flex items-center gap-1.5 text-[12px] text-[#a3b5c2]">
-                  <BarChart3 size={12} className="text-[#70e1cc]" /> {cls.totalLectures} lectures
+                <span className="flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
+                  <BarChart3 size={12} className="text-[var(--primary)]" /> {cls.totalLectures} lectures
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[#a3b5c2]">
+              <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[var(--muted)]">
                 <Clock size={10} /> Last: {cls.lastLecture}
               </div>
             </Link>

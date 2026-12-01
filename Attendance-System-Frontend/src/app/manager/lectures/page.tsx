@@ -51,27 +51,27 @@ export default function ManagerLecturesPage() {
     ]),
   });
   const error = semesters.error || lectures.error || requests.error || cancel.error || review.error;
-  const action = "rounded-lg border border-white/20 px-3 py-1.5 text-sm disabled:opacity-50";
+  const action = "rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm disabled:opacity-50";
 
   return (
-    <section className="mx-auto max-w-6xl space-y-6 text-[#e9f2f5]">
+    <section className="mx-auto max-w-6xl space-y-6 text-[var(--foreground)]">
       <h1 className="text-3xl font-semibold">Lectures</h1>
-      {error && <p role="alert" className="text-[#ff928e]">{error.message}</p>}
-      <div className="rounded-2xl border border-white/10 bg-[#101c27] p-5">
+      {error && <p role="alert" className="text-[var(--danger)]">{error.message}</p>}
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
         <label className="block text-sm">Semester
-          <select value={semester} onChange={(event) => setSemester(event.target.value)} className="mt-2 block w-full max-w-md rounded-lg border border-white/15 bg-[#152431] p-2.5">
+          <select value={semester} onChange={(event) => setSemester(event.target.value)} className="mt-2 block w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5">
             <option value="">Select a semester</option>
             {semesters.data?.map((row) => <option key={row._id} value={row._id}>{row.name}</option>)}
           </select>
         </label>
         {semester && lectures.isPending && <p role="status" className="mt-4 text-sm">Loading lectures…</p>}
-        {lectures.data?.length === 0 && <p className="mt-4 text-sm text-[#a3b5c2]">Generate lectures from the timetable to populate this semester.</p>}
+        {lectures.data?.length === 0 && <p className="mt-4 text-sm text-[var(--muted)]">Generate lectures from the timetable to populate this semester.</p>}
         <ul className="mt-4 divide-y divide-white/10">
           {lectures.data?.map((lecture) => (
             <li key={lecture._id} className="flex flex-wrap items-center justify-between gap-3 py-4">
               <div>
                 <p className="font-medium">{lecture.course?.name ?? "Lecture"} · {lecture.class?.name}</p>
-                <p className="text-sm text-[#a3b5c2]">{lecture.date.slice(0, 10)} · {lecture.startTime}–{lecture.endTime} · {lecture.teacher?.firstName} {lecture.teacher?.lastName}</p>
+                <p className="text-sm text-[var(--muted)]">{lecture.date.slice(0, 10)} · {lecture.startTime}–{lecture.endTime} · {lecture.teacher?.firstName} {lecture.teacher?.lastName}</p>
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-sm capitalize">{lecture.status}</span>
@@ -82,15 +82,15 @@ export default function ManagerLecturesPage() {
           ))}
         </ul>
       </div>
-      <section className="rounded-2xl border border-white/10 bg-[#101c27] p-5">
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
         <h2 className="text-lg font-semibold">Pending lecture requests</h2>
         {requests.isPending && <p role="status" className="mt-3 text-sm">Loading requests…</p>}
-        {requests.data?.length === 0 && <p className="mt-3 text-sm text-[#a3b5c2]">No requests to review.</p>}
+        {requests.data?.length === 0 && <p className="mt-3 text-sm text-[var(--muted)]">No requests to review.</p>}
         <ul className="divide-y divide-white/10">{requests.data?.map((request) => (
           <li key={request._id} className="flex flex-wrap items-center justify-between gap-4 py-4">
             <div>
               <p className="font-medium">{request.course?.name ?? "Course"} · {request.type === "extra" ? "Extra lecture" : "Cancellation"}</p>
-              <p className="text-sm text-[#a3b5c2]">{request.teacher?.firstName} {request.teacher?.lastName} · {request.reason}</p>
+              <p className="text-sm text-[var(--muted)]">{request.teacher?.firstName} {request.teacher?.lastName} · {request.reason}</p>
             </div>
             <div className="flex gap-2">
               <button disabled={review.isPending} onClick={() => review.mutate({ id: request._id, status: "approved" })} className={action}>Approve</button>

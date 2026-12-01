@@ -8,7 +8,8 @@ const api = axios.create({
 const authEndpoints = new Set([
   "/api/auth/login", "/api/auth/register", "/api/auth/verify",
   "/api/auth/refresh", "/api/auth/logout", "/api/auth/resend-verification",
-  "/api/auth/enroll-face",
+  "/api/auth/enroll-face", "/api/auth/change-password",
+  "/api/auth/forgot-password", "/api/auth/reset-password",
 ]);
 let refresh: Promise<unknown> | undefined;
 
@@ -22,8 +23,9 @@ api.interceptors.response.use(undefined, async (error) => {
       return api.request(request);
     } catch (refreshError) {
       if (typeof window !== "undefined" && axios.isAxiosError(refreshError) && refreshError.response?.status === 401) {
-        const redirect = encodeURIComponent(window.location.pathname + window.location.search);
-        window.location.assign(`/login?redirect=${redirect}`);
+        const login = new URL("/login", window.location.origin);
+        login.searchParams.set("redirect", window.location.pathname + window.location.search);
+        window.location.replace(login);
         throw new Error("Your session expired. Sign in again.");
       }
       throw refreshError;

@@ -23,7 +23,7 @@ export const useCreateSlot = () => {
       });
       toast.success("Slot added!");
     },
-    onError: (err:any) => toast.error(err.response?.data?.message)
+    onError: (err) => toast.error(err.message)
   });
 };
 
@@ -35,14 +35,14 @@ export const useDeleteSlot = () => {
       queryClient.invalidateQueries({ queryKey: ["timetable"] });
       toast.success("Slot deleted!");
     },
-    onError: (err:any) => toast.error(err.response?.data?.message)
+    onError: (err) => toast.error(err.message)
   });
 };
 
 export const useGenerateLectures = () => {
   return useMutation({
     mutationFn: (semesterId: string) => api.generateLectures(semesterId),
-    onSuccess: (res: any) => toast.success(res?.data?.message ?? 'Lectures generated!'),
-    onError: (err: any) => toast.error(err.response?.data?.message)
+    onSuccess: (res) => toast.success(res?.message ?? 'Lectures generated!'),
+    onError: (err) => toast.error(err.message)
   });
 };

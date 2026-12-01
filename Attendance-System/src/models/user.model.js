@@ -1,4 +1,4 @@
-import mongoose, { Mongoose } from "mongoose";
+import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 
 const userSchema = new mongoose.Schema(
@@ -35,6 +35,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       select: false,
     },
+    credentialVersion: { type: Number, default: 0 },
     faceDescriptor: {
       type: [Number], // 128-d vector
       required: true,

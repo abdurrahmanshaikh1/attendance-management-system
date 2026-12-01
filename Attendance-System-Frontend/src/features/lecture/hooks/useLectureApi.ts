@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/api";
-import { CreateRequestPayload, ReviewRequestPayload } from "../types";
+import { CreateRequestPayload } from "../types";
 
 export const useCreateRequest = () => {
     const queryClient = useQueryClient();

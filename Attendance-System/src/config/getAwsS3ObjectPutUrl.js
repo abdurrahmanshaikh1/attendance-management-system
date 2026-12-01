@@ -3,8 +3,6 @@ import config from "./environment.js"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { AppError } from "../utils/errors.js";
 
-import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.js";
-
 const { AWS_ACCESS_KEY, AWS_SECRET_KEY, AWS_BUCKET_NAME } = config;
 
 export const s3 = new S3Client({
@@ -50,25 +48,21 @@ try {
 
     const buffer = await streamToBuffer(response.Body);
 
-const pdfjs = pdfjsLib.default;
-
-pdfjs.GlobalWorkerOptions.workerSrc = null;
-
-const uint8Array = new Uint8Array(buffer);
-
-const loadingTask = pdfjs.getDocument({ data: uint8Array });
-const pdf = await loadingTask.promise;
-
-    let fullText = "";
-
-    for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const content = await page.getTextContent();
-        const strings = content.items.map(item => item.str);
-        fullText += strings.join(" ") + "\n";
+    const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const loadingTask = getDocument({ data: new Uint8Array(buffer) });
+    try {
+        const pdf = await loadingTask.promise;
+        const pages = [];
+        for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            const content = await page.getTextContent();
+            pages.push(content.items.filter(item => "str" in item).map(item => item.str).join(" "));
+            page.cleanup();
+        }
+        return pages.join("\n") + "\n";
+    } finally {
+        await loadingTask.destroy();
     }
-
-    return fullText;
 } catch (error) {
     console.log(error);
     

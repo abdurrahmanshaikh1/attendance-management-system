@@ -16,6 +16,7 @@ export default {
     AWS_BUCKET_NAME:process.env.AWS_BUCKET_NAME,
     AWS_REGION:process.env.AWS_REGION || "ap-south-1",
     BREVO_SENDER_EMAIL:process.env.BREVO_SENDER_EMAIL,
+    EMAIL_QUEUE_PREFIX:process.env.EMAIL_QUEUE_PREFIX || "bull",
     CLIENTID:process.env.CLIENT_ID,
     CLIENTSECRET:process.env.CLIENT_SECRET,
     FRONTEND_URL:process.env.FRONTEND_URL || "http://localhost:3000"

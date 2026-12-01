@@ -4,9 +4,9 @@ import Role from "../src/models/role.model.js";
 import User from "../src/models/user.model.js";
 
 const accounts = [
-  { email: "manager@attendance.example.test", firstName: "Ayush", lastName: "Ahirwar", role: "manager" },
-  { email: "teacher@attendance.example.test", firstName: "Aditya", lastName: "Ahirwar", role: "teacher" },
-  { email: "student@attendance.example.test", firstName: "Abdur", lastName: "Rahman", role: "student" },
+  { email: "manager@attendance.example.test", firstName: "Demo", lastName: "Manager", role: "manager" },
+  { email: "teacher@attendance.example.test", firstName: "Demo", lastName: "Teacher", role: "teacher" },
+  { email: "student@attendance.example.test", firstName: "Demo", lastName: "Student", role: "student" },
 ];
 
 try {
@@ -30,7 +30,7 @@ try {
     }
     user.roleId = roleDocument._id;
     user.isVerified = true;
-    if (!(await user.comparePassword(password))) user.password = password;
+    if (!user.password) user.password = password;
     if (user.isNew || user.isModified()) await user.save();
     console.log(`Ready: ${role} (${email})`);
   }

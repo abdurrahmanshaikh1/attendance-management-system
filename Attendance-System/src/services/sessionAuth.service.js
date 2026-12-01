@@ -32,7 +32,7 @@ function verify(token, kind) {
   try {
     const secret = kind === "refresh" ? config.REFRESH_SECRET : config.JWT_SECRET;
     const claims = jwt.verify(token, secret, { algorithms: ["HS256"] });
-    if (claims.kind === kind && claims.id && (kind === "verify-email" || claims.sid)) return claims;
+    if (claims.kind === kind && claims.id && (!["access", "refresh"].includes(kind) || claims.sid)) return claims;
   } catch {
     throw invalidSession();
   }
@@ -49,17 +49,18 @@ export async function authenticate(accessToken, refreshToken) {
   const current = await redisClient.get(key(claims.sid));
   if (!current || (refreshToken && current !== claims.jti)) throw invalidSession();
   const user = await findAccount(claims.id);
-  if (!user) throw invalidSession();
+  if (!user || (claims.pv ?? 0) !== (user.credentialVersion ?? 0)) throw invalidSession();
   return user;
 }
 
 export async function issueSession(account, previousRefresh) {
   const previous = previousRefresh ? verify(previousRefresh, "refresh") : null;
   const user = publicAccount(account);
-  if (previous && previous.id !== String(user._id)) throw invalidSession();
+  const pv = account.credentialVersion ?? 0;
+  if (previous && (previous.id !== String(user._id) || (previous.pv ?? 0) !== pv)) throw invalidSession();
   const sid = previous?.sid || randomUUID();
   const jti = randomUUID();
-  const identity = { id: String(user._id), sid };
+  const identity = { id: String(user._id), sid, pv };
   const token = jwt.sign({ ...identity, kind: "access" }, config.JWT_SECRET, { expiresIn: accessLifetime });
   const refreshToken = jwt.sign({ ...identity, kind: "refresh", jti }, config.REFRESH_SECRET, {
     expiresIn: config.REFRESH_EXPIRES,
@@ -97,5 +98,27 @@ export function emailVerificationToken(user) {
 }
 
 export function readEmailVerificationToken(token) {
-  return verify(token, "verify-email");
+  try {
+    const claims = verify(token, "verify-email");
+    if (mongoose.isValidObjectId(claims.id) && typeof claims.email === "string") return claims;
+  } catch {
+    // Use the same response for expired, malformed, or unrelated tokens.
+  }
+  throw new AppError("The verification link is invalid or has expired. Request a new link.", 400);
+}
+
+export function passwordResetToken(user) {
+  return jwt.sign({
+    id: String(user._id), pv: user.credentialVersion ?? 0, kind: "reset-password",
+  }, config.JWT_SECRET, { expiresIn: "30m" });
+}
+
+export function readPasswordResetToken(token) {
+  try {
+    const claims = verify(token, "reset-password");
+    if (mongoose.isValidObjectId(claims.id) && Number.isSafeInteger(claims.pv) && claims.pv >= 0) return claims;
+  } catch {
+    // Treat expired and malformed links the same way.
+  }
+  throw new AppError("This password reset link is invalid or has expired. Request a new link.", 400);
 }

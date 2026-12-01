@@ -32,8 +32,8 @@ const STATUS_OPTIONS: {
 ];
 
 const inputCls =
-  'w-full bg-[#101c27] border border-[rgba(91,125,144,0.3)] rounded-lg px-3 py-2.5 text-sm text-[#e9f2f5] focus:outline-none focus:border-[rgba(104,250,221,0.4)] focus:bg-[#080f16] transition-all';
-const labelCls = 'block text-[10px] font-semibold tracking-widest uppercase text-[#a3b5c2] mb-1.5';
+  'w-full bg-[var(--surface)] border border-[rgba(91,125,144,0.3)] rounded-lg px-3 py-2.5 text-sm text-[var(--foreground)] focus:outline-none focus:border-[rgba(104,250,221,0.4)] focus:bg-[var(--background)] transition-all';
+const labelCls = 'block text-[10px] font-semibold tracking-widest uppercase text-[var(--muted)] mb-1.5';
 
 export default function EditEnrollmentModal({
   enrollment,
@@ -64,7 +64,7 @@ export default function EditEnrollmentModal({
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative w-full max-w-md bg-[#152431] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.7)] border border-[rgba(91,125,144,0.3)] overflow-hidden">
+      <div className="relative w-full max-w-md bg-[var(--surface)] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.7)] border border-[rgba(91,125,144,0.3)] overflow-hidden">
         {/* Top gradient bar */}
         <div
           className="absolute top-0 left-0 w-full h-1 rounded-t-2xl"
@@ -75,16 +75,16 @@ export default function EditEnrollmentModal({
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-[rgba(91,125,144,0.25)]">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-gradient-to-br from-[rgba(112,225,204,0.2)] to-[rgba(104,250,221,0.1)] border border-[rgba(112,225,204,0.2)]">
-              <Pencil size={15} className="text-[#70e1cc]" />
+              <Pencil size={15} className="text-[var(--primary)]" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-[#e9f2f5] leading-none">Edit Enrollment</h2>
-              <p className="text-[11px] text-[#a3b5c2] mt-0.5">Update class, course, or status</p>
+              <h2 className="text-base font-bold text-[var(--foreground)] leading-none">Edit Enrollment</h2>
+              <p className="text-[11px] text-[var(--muted)] mt-0.5">Update class, course, or status</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#1b2d3b] text-[#a3b5c2] hover:text-[#e9f2f5] transition-colors"
+            className="w-8 h-8 flex items-center justify-center rounded-lg bg-[var(--surface-secondary)] text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
           >
             <X size={16} />
           </button>
@@ -92,15 +92,15 @@ export default function EditEnrollmentModal({
 
         <div className="px-6 py-5 flex flex-col gap-5">
           {/* Student info card */}
-          <div className="flex items-center gap-3.5 px-4 py-3.5 rounded-xl bg-[#101c27] border border-[rgba(91,125,144,0.25)]">
+          <div className="flex items-center gap-3.5 px-4 py-3.5 rounded-xl bg-[var(--surface)] border border-[rgba(91,125,144,0.25)]">
             <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#279d98] to-[#56ebcf] flex items-center justify-center text-[13px] font-bold text-white shrink-0 border-2 border-[rgba(112,225,204,0.25)]">
               {initials || '?'}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-semibold text-[#e9f2f5] truncate">{studentName || 'Unknown Student'}</div>
-              <div className="text-[11px] text-[#a3b5c2] truncate">{enrollment.student?.email}</div>
+              <div className="text-sm font-semibold text-[var(--foreground)] truncate">{studentName || 'Unknown Student'}</div>
+              <div className="text-[11px] text-[var(--muted)] truncate">{enrollment.student?.email}</div>
             </div>
-            <span className="shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full bg-[rgba(104,250,221,0.12)] text-[#68fadd] border border-[rgba(104,250,221,0.2)] uppercase tracking-wider">
+            <span className="shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full bg-[rgba(104,250,221,0.12)] text-[var(--success)] border border-[rgba(104,250,221,0.2)] uppercase tracking-wider">
               Student
             </span>
           </div>
@@ -127,8 +127,8 @@ export default function EditEnrollmentModal({
           {/* Course selector */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className={labelCls + ' mb-0'}>Elective Course <span className="text-[#a3b5c2] font-normal normal-case tracking-normal">(optional)</span></label>
-              <span className="text-[10px] text-[#a3b5c2] italic">Only for elective enrollment</span>
+              <label className={labelCls + ' mb-0'}>Elective Course <span className="text-[var(--muted)] font-normal normal-case tracking-normal">(optional)</span></label>
+              <span className="text-[10px] text-[var(--muted)] italic">Only for elective enrollment</span>
             </div>
             <select
               className={inputCls}
@@ -172,17 +172,17 @@ export default function EditEnrollmentModal({
         <div className="px-6 pb-6 pt-1 flex gap-3">
           <button
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[#a3b5c2] border border-[rgba(91,125,144,0.4)] hover:bg-[#1b2d3b] hover:text-[#e9f2f5] transition-all"
+            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[var(--muted)] border border-[rgba(91,125,144,0.4)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] transition-all"
           >
             Cancel
           </button>
           <button
             onClick={handleSubmit}
             disabled={!selectedClass || isLoading}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[#080f16] transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:-translate-y-px hover:shadow-[0_10px_30px_rgba(104,250,221,0.25)] flex items-center justify-center gap-2"
+            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[var(--background)] transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:-translate-y-px hover:shadow-[0_10px_30px_rgba(104,250,221,0.25)] flex items-center justify-center gap-2"
             style={{ background: 'linear-gradient(135deg,#70e1cc,#68fadd)' }}
           >
-            {isLoading && <div className="w-3.5 h-3.5 rounded-full border-2 border-[#080f16]/30 border-t-[#080f16] animate-spin" />}
+            {isLoading && <div className="w-3.5 h-3.5 rounded-full border-2 border-[var(--background)]/30 border-t-[var(--background)] animate-spin" />}
             {isLoading ? 'Saving…' : 'Save Changes'}
           </button>
         </div>

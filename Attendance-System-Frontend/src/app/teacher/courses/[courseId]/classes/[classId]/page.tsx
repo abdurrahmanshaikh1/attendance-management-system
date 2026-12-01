@@ -72,7 +72,7 @@ const attGrad  = (p: number) =>
   : 'linear-gradient(90deg,#ff716c,#ff928c)';
 
 const AttBadge = ({ pct }: { pct: number }) => {
-  if (pct >= 85) return <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[rgba(104,250,221,0.12)] text-[#68fadd]"><CheckCircle2 size={10} /> Good</span>;
+  if (pct >= 85) return <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[rgba(104,250,221,0.12)] text-[var(--success)]"><CheckCircle2 size={10} /> Good</span>;
   if (pct >= 70) return <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[rgba(255,152,0,0.12)] text-[#ff9800]"><Clock size={10} /> Average</span>;
   return <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[rgba(255,113,108,0.12)] text-[#ff716c]"><XCircle size={10} /> At Risk</span>;
 };
@@ -100,28 +100,28 @@ export default function ClassRosterPage() {
   return (
     <div>
       {/* ── Breadcrumb ───────────────────────────────────────────────── */}
-      <div className="flex items-center gap-2 text-sm text-[#a3b5c2] mb-6 flex-wrap">
-        <Link href="/teacher/courses" className="flex items-center gap-1 hover:text-[#70e1cc] transition-colors">
+      <div className="flex items-center gap-2 text-sm text-[var(--muted)] mb-6 flex-wrap">
+        <Link href="/teacher/courses" className="flex items-center gap-1 hover:text-[var(--primary)] transition-colors">
           <ArrowLeft size={13} /> My Courses
         </Link>
         <ChevronRight size={13} className="opacity-40" />
-        <Link href={`/teacher/courses/${courseId}`} className="hover:text-[#70e1cc] transition-colors">
+        <Link href={`/teacher/courses/${courseId}`} className="hover:text-[var(--primary)] transition-colors">
           {meta.courseCode} – {meta.courseName}
         </Link>
         <ChevronRight size={13} className="opacity-40" />
-        <span className="text-[#e9f2f5] font-medium">Section {meta.section} Roster</span>
+        <span className="text-[var(--foreground)] font-medium">Section {meta.section} Roster</span>
       </div>
 
       {/* ── Header ───────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between mb-7 gap-4 flex-wrap">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold tracking-widest uppercase bg-[rgba(104,250,221,0.1)] text-[#68fadd] border border-[rgba(104,250,221,0.2)] mb-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold tracking-widest uppercase bg-[rgba(104,250,221,0.1)] text-[var(--success)] border border-[rgba(104,250,221,0.2)] mb-3">
             <Users size={11} /> Section {meta.section}
           </div>
-          <h1 className="text-[26px] font-bold text-[#e9f2f5] tracking-tight">
+          <h1 className="text-[26px] font-bold text-[var(--foreground)] tracking-tight">
             {meta.courseName} – Section {meta.section}
           </h1>
-          <p className="text-sm text-[#a3b5c2] mt-1">
+          <p className="text-sm text-[var(--muted)] mt-1">
             {meta.room} &nbsp;·&nbsp; {meta.schedule} &nbsp;·&nbsp; {meta.totalLectures} lectures conducted
           </p>
         </div>
@@ -129,7 +129,7 @@ export default function ClassRosterPage() {
         {/* ── Take Attendance CTA ──── */}
         <button
           onClick={() => router.push('/teacher/qr-generator')}
-          className="flex items-center gap-2.5 px-6 py-3 rounded-xl text-sm font-bold text-[#003830] bg-gradient-to-r from-[#68fadd] to-[#56ebcf] hover:-translate-y-px hover:shadow-[0_10px_30px_rgba(104,250,221,0.3)] transition-all shrink-0"
+          className="flex items-center gap-2.5 px-6 py-3 rounded-xl text-sm font-bold text-[#003830] bg-gradient-to-r from-[var(--success)] to-[#56ebcf] hover:-translate-y-px hover:shadow-[0_10px_30px_rgba(104,250,221,0.3)] transition-all shrink-0"
         >
           <ScanFace size={16} />
           Take Attendance
@@ -137,21 +137,21 @@ export default function ClassRosterPage() {
       </div>
 
       {/* ── Stats row ────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-3 gap-4 mb-7">
+      <div className="mb-7 grid gap-3 sm:grid-cols-3">
         {[
           { label: 'Total Students', value: students.length,      color: '#70e1cc', icon: <Users size={17} /> },
           { label: 'Avg Attendance', value: `${avgAtt}%`,         color: '#68fadd', icon: <BarChart3 size={17} /> },
           { label: 'At-Risk (<70%)', value: atRisk,               color: '#ff716c', icon: <XCircle size={17} /> },
         ].map(s => (
-          <div key={s.label} className="relative overflow-hidden bg-[#152431] rounded-xl p-5">
+          <div key={s.label} className="relative overflow-hidden bg-[var(--surface)] rounded-xl p-5">
             <div className="absolute inset-0 opacity-[0.06] rounded-xl" style={{ background: `radial-gradient(ellipse at top left, ${s.color}, transparent)` }} />
             <div className="flex items-center gap-3 mb-2">
               <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: `${s.color}20`, color: s.color }}>
                 {s.icon}
               </div>
-              <span className="text-[11px] text-[#a3b5c2] font-medium">{s.label}</span>
+              <span className="text-[11px] text-[var(--muted)] font-medium">{s.label}</span>
             </div>
-            <div className="text-[28px] font-bold text-[#e9f2f5]">{s.value}</div>
+            <div className="text-[28px] font-bold text-[var(--foreground)]">{s.value}</div>
           </div>
         ))}
       </div>
@@ -159,56 +159,56 @@ export default function ClassRosterPage() {
       {/* ── Search + export ──────────────────────────────────────────── */}
       <div className="flex items-center gap-3 mb-5 flex-wrap">
         <div className="relative flex-1 min-w-[200px] max-w-xs">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3b5c2] pointer-events-none" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none" />
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search by name or roll no…"
-            className="w-full bg-[#152431] border border-[rgba(91,125,144,0.35)] rounded-xl pl-9 pr-3 py-2.5 text-sm text-[#e9f2f5] placeholder:text-[#a3b5c2] focus:outline-none focus:border-[rgba(112,225,204,0.3)] transition-all"
+            className="w-full bg-[var(--surface)] border border-[rgba(91,125,144,0.35)] rounded-xl pl-9 pr-3 py-2.5 text-sm text-[var(--foreground)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[rgba(112,225,204,0.3)] transition-all"
           />
         </div>
-        <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-[#e9f2f5] border border-[rgba(91,125,144,0.35)] hover:bg-[#1b2d3b] transition-colors">
+        <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-[var(--foreground)] border border-[rgba(91,125,144,0.35)] hover:bg-[var(--surface-secondary)] transition-colors">
           <Download size={14} /> Export CSV
         </button>
         <button
           onClick={() => router.push('/teacher/qr-generator')}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-[#70e1cc] bg-[rgba(112,225,204,0.1)] border border-[rgba(112,225,204,0.2)] hover:bg-[rgba(112,225,204,0.15)] transition-colors"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-[var(--primary)] bg-[rgba(112,225,204,0.1)] border border-[rgba(112,225,204,0.2)] hover:bg-[rgba(112,225,204,0.15)] transition-colors"
         >
           <QrCode size={14} /> Generate QR
         </button>
       </div>
 
       {/* ── Roster table ─────────────────────────────────────────────── */}
-      <div className="bg-[#152431] rounded-2xl p-6">
-        <div className="flex items-center justify-between mb-5">
-          <div className="text-sm font-semibold text-[#e9f2f5]">Student Roster</div>
-          <div className="text-xs text-[#a3b5c2]">{filtered.length} of {students.length} shown</div>
+      <div className="overflow-x-auto rounded-2xl bg-[var(--surface)] p-3 sm:p-6" tabIndex={0} role="region" aria-label="Student roster table">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-sm font-semibold text-[var(--foreground)]">Student Roster</div>
+          <div className="text-xs text-[var(--muted)]">{filtered.length} of {students.length} shown</div>
         </div>
 
         <table className="w-full border-separate border-spacing-y-1">
           <thead>
             <tr>
               {['#', 'Student', 'Roll No', 'Email', 'Attendance %', 'Standing', 'Actions'].map(h => (
-                <th key={h} className="text-left text-[11px] font-semibold tracking-[0.06em] uppercase text-[#a3b5c2] px-3 py-2.5">{h}</th>
+                <th key={h} className="text-left text-[11px] font-semibold tracking-[0.06em] uppercase text-[var(--muted)] px-3 py-2.5">{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {filtered.map((s, i) => (
-              <tr key={s._id} className="bg-[#101c27] hover:bg-[#1b2d3b] transition-colors cursor-pointer">
-                <td className="px-3 py-3 text-xs text-[#a3b5c2] rounded-l-lg w-8">{i + 1}</td>
+              <tr key={s._id} className="bg-[var(--surface)] hover:bg-[var(--surface-secondary)] transition-colors cursor-pointer">
+                <td className="px-3 py-3 text-xs text-[var(--muted)] rounded-l-lg w-8">{i + 1}</td>
                 <td className="px-3 py-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#279d98] to-[#56ebcf] flex items-center justify-center text-[11px] font-bold text-white shrink-0">
                       {s.initials}
                     </div>
-                    <span className="text-sm font-medium text-[#e9f2f5]">{s.name}</span>
+                    <span className="text-sm font-medium text-[var(--foreground)]">{s.name}</span>
                   </div>
                 </td>
                 <td className="px-3 py-3">
-                  <span className="font-mono text-xs text-[#a3b5c2] bg-[#242434] px-2 py-1 rounded">{s.rollNo}</span>
+                  <span className="font-mono text-xs text-[var(--muted)] bg-[#242434] px-2 py-1 rounded">{s.rollNo}</span>
                 </td>
-                <td className="px-3 py-3 text-[12px] text-[#a3b5c2]">{s.email}</td>
+                <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{s.email}</td>
                 <td className="px-3 py-3">
                   <div className="flex items-center gap-2 min-w-[120px]">
                     <div className="flex-1 h-1.5 bg-[#242434] rounded-full overflow-hidden">
@@ -223,7 +223,7 @@ export default function ClassRosterPage() {
                 <td className="px-3 py-3 rounded-r-lg">
                   <button
                     onClick={() => router.push('/teacher/qr-generator')}
-                    className="flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#68fadd] to-[#56ebcf] text-[#003830] hover:-translate-y-px hover:shadow-[0_4px_16px_rgba(104,250,221,0.2)] transition-all"
+                    className="flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-gradient-to-r from-[var(--success)] to-[#56ebcf] text-[#003830] hover:-translate-y-px hover:shadow-[0_4px_16px_rgba(104,250,221,0.2)] transition-all"
                   >
                     <ScanFace size={12} /> Attend
                   </button>
@@ -232,7 +232,7 @@ export default function ClassRosterPage() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="text-center py-10 text-[#a3b5c2] text-sm">
+                <td colSpan={7} className="text-center py-10 text-[var(--muted)] text-sm">
                   No students match your search.
                 </td>
               </tr>

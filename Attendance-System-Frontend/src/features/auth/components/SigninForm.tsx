@@ -1,21 +1,25 @@
 "use client";
 
 import React, { useState } from 'react';
+import Link from 'next/link';
+import { useHydrated } from '../hooks/useHydrated';
 import { useForm } from 'react-hook-form';
 import { useLogin } from '../hooks/useAuthApi';
 import { setUser } from '@/redux/slices/authSlice';
 import { useDispatch } from 'react-redux';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircle, ArrowRight, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import LabelInput from './LabelInput';
 
 const SigninForm = () => {
   const [errormsg, seterrormsg] = useState("");
+  const ready = useHydrated();
   const dispatch = useDispatch();
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect");
   const google = searchParams.get("google");
+  const passwordChanged = searchParams.get("passwordChanged") === "1";
 
   const { register, handleSubmit, formState: { errors } } = useForm<{
     email: string;
@@ -46,11 +50,11 @@ const SigninForm = () => {
   return (
     // Background ko thoda off-white (gray-50) rakha hai taaki white card chamke
     <div className="auth-form-wrap">
-      
+
       <div className="w-full max-w-[480px] z-10">
         {/* Is div mein main border aur shadow hai */}
         <div className="auth-card">
-          
+
           {/* Header */}
           <div className="text-center mb-10">
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-100 mb-6">
@@ -61,6 +65,7 @@ const SigninForm = () => {
           </div>
 
           {/* Error Message */}
+          {passwordChanged && !errormsg && <p role="status" className="mb-5 text-sm">Password changed. Sign in with your new password.</p>}
           {(errormsg || google) && (
             <div role="alert" className="flex items-center gap-3 bg-red-50 text-red-600 px-4 py-3 rounded-2xl border border-red-200 mb-8 animate-in fade-in slide-in-from-top-2 duration-300">
               <AlertCircle size={18} />
@@ -68,7 +73,7 @@ const SigninForm = () => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+          <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
             <LabelInput
               label="Email Address"
               type="email"
@@ -87,7 +92,10 @@ const SigninForm = () => {
                 error={errors.password ? "Password is required" : ""}
                 {...register("password", { required: true })}
               />
-              <div className="flex justify-end pt-1">
+              <div className="flex flex-wrap justify-between gap-2 pt-1">
+                <Link href="/forgot-password" className="text-xs font-bold text-blue-600 hover:underline">
+                  Forgot password?
+                </Link>
                 <a href="/un-verified" className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline transition-all">
                   Resend verification email
                 </a>
@@ -96,7 +104,7 @@ const SigninForm = () => {
 
             <button
               type="submit"
-              disabled={isLoggingIn}
+              disabled={!ready || isLoggingIn}
               className="group w-full h-[58px] bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl transition-all duration-300 flex items-center justify-center gap-3 shadow-lg shadow-blue-100 disabled:bg-blue-400 disabled:shadow-none mt-4"
             >
               {isLoggingIn ? (
@@ -104,7 +112,7 @@ const SigninForm = () => {
               ) : (
                 <>
                   <span>Sign In</span>
-                  
+
                 </>
               )}
             </button>

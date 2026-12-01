@@ -48,7 +48,7 @@ class mongoClassRepository extends IClassRepository {
             // 🎯 clean response
             {
                 $project: {
-                    course:1, semester:1, teacher:1,
+                    course:1, semester:1,
                     name: 1,
                     location: 1,
                     teacher: {
@@ -123,6 +123,7 @@ class mongoClassRepository extends IClassRepository {
                     latitude: 1,
                     longitude: 1,
                     radius: 1,
+                    course: 1, semester: 1, teacher: 1,
                     courses: 1,
                     section:1,
                     students: {

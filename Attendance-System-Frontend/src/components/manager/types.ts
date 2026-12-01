@@ -36,5 +36,5 @@ export interface ClassItem {
   latitude: number,
   longitude: number,
   radius: number,
-  courses: any[]
+  courses: (string | { _id?: string; id?: string })[]
 }
