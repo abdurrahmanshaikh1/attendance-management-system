@@ -69,13 +69,43 @@ app.get("/health", (_req, res) => {
   res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "unavailable" });
 });
 
-if (config.CLIENTID && config.CLIENTSECRET) {
+const callbackPath = "/auth/google/callback";
+function resolveGoogleCallbackURL() {
+  const production = process.env.NODE_ENV === "production";
+  try {
+    const callbackURL = config.GOOGLE_CALLBACK_URL
+      ? new URL(config.GOOGLE_CALLBACK_URL)
+      : new URL(callbackPath, config.RENDER_EXTERNAL_URL || (production ? undefined : frontendOrigin));
+    const allowedProtocol = (url) => url.protocol === "https:" || (!production && url.protocol === "http:");
+    if (callbackURL.pathname === callbackPath && !callbackURL.search && !callbackURL.hash &&
+        !callbackURL.username && !callbackURL.password &&
+        allowedProtocol(callbackURL) && allowedProtocol(new URL(frontendOrigin))) {
+      return callbackURL;
+    }
+  } catch {
+    // A missing or malformed OAuth URL should only disable Google sign-in.
+  }
+  console.warn("Google OAuth requires FRONTEND_URL and a valid callback via RENDER_EXTERNAL_URL or GOOGLE_CALLBACK_URL (HTTPS in production).");
+}
+
+const callbackURL = config.CLIENTID && config.CLIENTSECRET ? resolveGoogleCallbackURL() : undefined;
+if (callbackURL) {
+  if (process.env.DEBUG_GOOGLE_OAUTH === "1") {
+    console.info("[google-oauth] callbackURL =", callbackURL.href);
+  }
   const failure = `${frontendOrigin}/login?google=failed`;
+  const completePath = "/auth/google/complete";
+  const callbackOnFrontend = callbackURL.origin === frontendOrigin;
+  app.use("/auth/google", (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    res.set("Referrer-Policy", "no-referrer");
+    next();
+  });
   app.use(passport.initialize());
   passport.use(new GoogleStrategy({
     clientID: config.CLIENTID,
     clientSecret: config.CLIENTSECRET,
-    callbackURL: `${frontendOrigin}/auth/google/callback`,
+    callbackURL: callbackURL.href,
   }, async (_access, _refresh, profile, done) => {
     try {
       const details = profile._json;
@@ -93,14 +123,27 @@ if (config.CLIENTID && config.CLIENTSECRET) {
     res.cookie("googleState", state, { ...authCookieOptions(), maxAge: 10 * 60 * 1000 });
     passport.authenticate("google", { state, scope: ["profile", "email"], session: false })(req, res, next);
   });
-  app.get("/auth/google/callback", (req, res, next) => {
+  app.get(callbackOnFrontend ? callbackPath : completePath, (req, res, next) => {
     res.clearCookie("googleState", authCookieOptions());
-    if (!req.cookies.googleState || req.query.state !== req.cookies.googleState) return res.redirect(failure);
+    if (req.query.error || typeof req.query.code !== "string" || !req.query.code ||
+        !req.cookies.googleState || req.query.state !== req.cookies.googleState) return res.redirect(failure);
     next();
   }, passport.authenticate("google", { session: false, failureRedirect: failure }), async (req, res) => {
     setSessionCookies(res, await issueSession(req.user));
     res.redirect(frontendOrigin);
   });
+  if (!callbackOnFrontend) {
+    app.get(callbackPath, (req, res) => {
+      // The frontend rewrite keeps state and session cookies scoped to the frontend host.
+      const completeURL = new URL(completePath, frontendOrigin);
+      const { code, state, error } = req.query;
+      if (!error && typeof code === "string" && code && typeof state === "string" && state) {
+        completeURL.searchParams.set("code", code);
+        completeURL.searchParams.set("state", state);
+      }
+      res.redirect(completeURL.href);
+    });
+  }
 } else {
   app.get("/auth/google", (req, res) => res.redirect(`${frontendOrigin}/login?google=unavailable`));
 }

@@ -27,7 +27,7 @@ A Manager creates the semester, classes, courses, enrollments, and timetable. A 
 ## Integrations
 
 - **Brevo** requires `BREVO_API_KEY` and an active verified `BREVO_SENDER_EMAIL`. Verification, password reset and attendance emails run through BullMQ. Password reset links expire after 30 minutes. A completed reset invalidates earlier login sessions and unused reset links for the account.
-- **Google OAuth** requires `CLIENT_ID` and `CLIENT_SECRET`. Register `http://localhost:3000/auth/google/callback` for local use and the equivalent URL on the deployed frontend. Google sign-in links verified institutional or Gmail identities to existing verified accounts.
+- **Google OAuth** requires `CLIENT_ID` and `CLIENT_SECRET`. With the default local setup, register `http://localhost:3000/auth/google/callback`. Google sign-in links verified institutional or Gmail identities to existing verified accounts.
 - **Face verification** loads models from the frontend checkout when both repositories are next to each other. A separately deployed backend loads them from `FRONTEND_URL/models`. It compares the submitted image against the enrolled face descriptor. Browser-supplied location and face matching do not provide device attestation or liveness detection.
 
 ## Verify
@@ -49,9 +49,9 @@ In Render, set `NODE_VERSION` to 22 and `NODE_ENV` to production, set `FRONTEND_
 - `REDIS_URL` uses the Key Value instance's private connection string. The Blueprint sets it automatically. The `REDIS_HOST`, `REDIS_PORT`, `REDIS_USERNAME`, `REDIS_PASSWORD` and `REDIS_TLS` settings remain available for local or independently managed Redis.
 - `JWT_SECRET` and `REFRESH_SECRET` are distinct random secrets. `REFRESH_EXPIRES` defaults to seven days.
 - `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` enable registration, verification, and attendance mail. Verify the sender in Brevo.
-- `CLIENT_ID` and `CLIENT_SECRET` enable Google sign-in. Register `https://<vercel-production-domain>/auth/google/callback` with Google.
+- `CLIENT_ID` and `CLIENT_SECRET` enable Google sign-in. Register `https://<render-service-domain>/auth/google/callback` as an Authorized redirect URI on that Google OAuth client. The backend builds this URI from Render's `RENDER_EXTERNAL_URL`. Set `GOOGLE_CALLBACK_URL` to the full HTTPS callback URL if the service uses a custom callback host.
 
-Render supplies `PORT`. Set `API_BASE_URL` to the HTTPS Render origin in the Vercel Production environment before the frontend build. The Next.js rewrites serve API and OAuth requests from the frontend origin, which keeps session cookies on the site users visit and lets the backend enforce the configured origin. Keep the same canonical frontend hostname for browser access, email links, and the Google callback.
+Render supplies `PORT`. Set `API_BASE_URL` to the HTTPS Render origin in the Vercel Production environment before the frontend build. Set the Google OAuth client's Authorized JavaScript origin to the canonical HTTPS Vercel origin. On Render, the Google callback redirects the browser to the frontend's proxied `/auth/google/complete` route, where the backend verifies the state and sets the session cookies on the frontend host.
 
 Set `TRUSTED_PROXY_CIDRS` only when the incoming reverse proxies and their IP ranges are known. This lets IP-based rate limits use the forwarded client address through that trusted chain.
 

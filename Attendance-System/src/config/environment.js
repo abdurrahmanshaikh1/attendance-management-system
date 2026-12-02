@@ -19,5 +19,7 @@ export default {
     EMAIL_QUEUE_PREFIX:process.env.EMAIL_QUEUE_PREFIX || "bull",
     CLIENTID:process.env.CLIENT_ID,
     CLIENTSECRET:process.env.CLIENT_SECRET,
-    FRONTEND_URL:process.env.FRONTEND_URL || "http://localhost:3000"
+    FRONTEND_URL:process.env.FRONTEND_URL || "http://localhost:3000",
+    GOOGLE_CALLBACK_URL:process.env.GOOGLE_CALLBACK_URL,
+    RENDER_EXTERNAL_URL:process.env.RENDER_EXTERNAL_URL
 }
