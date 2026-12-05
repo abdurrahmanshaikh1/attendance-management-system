@@ -129,7 +129,7 @@ if (callbackURL) {
       }
       const emailCollation = { locale: "en", strength: 2 };
       const account = await User.findOne({ email, isVerified: true })
-        .collation(emailCollation).populate("roleId", "name description");
+        .collation(emailCollation).populate("roleId secondaryRoleId", "name description");
       if (account) return done(null, account);
 
       // Keep the public response generic and log only a reason, without account data.

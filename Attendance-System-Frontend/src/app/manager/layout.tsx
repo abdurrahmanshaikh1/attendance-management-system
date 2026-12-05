@@ -14,10 +14,10 @@ const managerLayout = async ({ children }: { children: React.ReactNode }) => {
       redirect('/un-verified');
     }
   }
-  if (user.role !== 'manager') {
+  if (!user.roles.includes('manager')) {
     redirect('/unauthorized');
   }
-  return (<Workspace user={{ firstName: user.firstName, role: user.role }}>{children}</Workspace>);
+  return (<Workspace user={{ firstName: user.firstName, role: 'manager', canOpenAdmin: user.roles.includes('admin') }}>{children}</Workspace>);
 };
 
 export default managerLayout;

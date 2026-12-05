@@ -27,3 +27,27 @@ node scripts/bootstrap-manager.js --rollback CONFIRMED_DATABASE OWNER_EMAIL
 ```
 
 The rollback restores the prior unset or null role field and leaves the account, email verification, audit record, and role definitions intact. It refuses to touch a different account or an account whose current role differs from the recorded grant. Keep the audit record. The bootstrap stays consumed after rollback.
+
+## Add Admin access to the Manager account
+
+The Admin role opens the reserved Admin dashboard. This application currently has no Admin-only backend API routes. The Manager dashboard and attendance APIs continue to use the Manager role.
+
+Deploy the backend and frontend from the reviewed multi-role version before granting access. Confirm the exact running Render database and the intended account. The account must already be verified through the application and have Manager as its primary role. If that account has no role yet, use the first-Manager procedure above under its own approval. Keep Manager as the primary role so sign-in still opens the Manager workspace.
+
+From the reviewed Attendance-System checkout, with the verified connection supplied through the process environment:
+
+    node scripts/manage-secondary-role.js --check CONFIRMED_DATABASE OWNER_EMAIL
+
+The check does not write. Obtain explicit approval to add Admin to this account in this database. Then run:
+
+    node scripts/manage-secondary-role.js --grant CONFIRMED_DATABASE OWNER_EMAIL
+
+The grant changes only the account's secondary role field and creates the reserved Admin role definition if needed. It never creates an account or changes email verification. The Manager-facing role assignment UI cannot grant Admin or change the primary role of a dual-role account.
+
+After the grant, sign in as the verified owner. On the Manager dashboard, open the account menu and choose Open Admin dashboard. Confirm the Admin dashboard links back to Manager, and verify normal Manager-only operations and denial of Teacher-only and Student-only operations. For example, the authenticated role list endpoint GET /api/role should succeed and the Teacher course endpoint GET /api/course/mycourses should be denied. Sign out after verifying both dashboards.
+
+To roll back the grant, obtain approval for removal and run:
+
+    node scripts/manage-secondary-role.js --revoke CONFIRMED_DATABASE OWNER_EMAIL
+
+This unsets only the matching secondary role and preserves Manager access. Existing sessions read live roles on the next authorized request. Leave both role definitions intact. If rolling back the application deployment too, revoke the secondary grant first.

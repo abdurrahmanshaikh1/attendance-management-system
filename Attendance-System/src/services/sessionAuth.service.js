@@ -13,7 +13,16 @@ export const accessLifetime = 15 * 60;
 
 export async function findAccount(id) {
   if (!mongoose.isValidObjectId(id)) return null;
-  return User.findById(id).populate("roleId", "name description");
+  return User.findById(id).populate("roleId secondaryRoleId", "name description");
+}
+
+export function roleNames(user) {
+  const primary = user.roleId?.name || "user";
+  const secondary = user.secondaryRoleId?.name;
+  const roles = [primary];
+  if ((primary === "manager" && secondary === "admin") ||
+      (primary === "admin" && secondary === "manager")) roles.push(secondary);
+  return roles;
 }
 
 export function publicAccount(user) {
@@ -22,7 +31,7 @@ export function publicAccount(user) {
     ? { _id: roleId._id, name: roleId.name, description: roleId.description }
     : null;
   return {
-    _id, firstName, lastName, email, isVerified, role,
+    _id, firstName, lastName, email, isVerified, role, roles: roleNames(user),
     phoneNumber: phoneNumber?.startsWith("demo:") ? null : phoneNumber,
     hasFaceDescriptor: faceDescriptor?.length === 128,
   };

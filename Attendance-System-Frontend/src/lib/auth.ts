@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
+import { cache } from "react";
+import { effectiveRoles, type Role } from "./roleAccess";
 
-export type Role = "admin" | "user" | "teacher" | "student" | "manager";
+export type { Role } from "./roleAccess";
 
 export type User = {
   id: string;
@@ -10,10 +12,11 @@ export type User = {
   phoneNumber?: string;
   isVerified: boolean;
   role: Role;
+  roles: Role[];
   hasFaceDescriptor?: boolean;
 };
 
-export async function getCurrentUser(): Promise<User | null> {
+export const getCurrentUser = cache(async (): Promise<User | null> => {
   const cookieStore = await cookies();
   const sessionCookies = cookieStore.getAll().filter(({ name }) => ["token", "refreshToken"].includes(name));
   if (!sessionCookies.length) return null;
@@ -27,6 +30,7 @@ export async function getCurrentUser(): Promise<User | null> {
   if (response.status === 401) return null;
   if (!response.ok) throw new Error("Could not check your attendance session.");
   const { data: { user } } = await response.json();
+  const role = user.role?.name || "user";
   return {
     id: user._id,
     firstName: user.firstName,
@@ -34,7 +38,8 @@ export async function getCurrentUser(): Promise<User | null> {
     email: user.email,
     phoneNumber: user.phoneNumber,
     isVerified: user.isVerified,
-    role: user.role?.name || "user",
+    role,
+    roles: effectiveRoles(role, user.roles),
     hasFaceDescriptor: user.hasFaceDescriptor,
   };
-}
+});

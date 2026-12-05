@@ -7,6 +7,7 @@ export default async function ProfilePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (!user.isVerified) redirect("/un-verified");
-  if (user.role !== "manager" && user.role !== "teacher" && user.role !== "student") redirect("/unauthorized");
-  return <Workspace user={{ firstName: user.firstName, role: user.role }}><ProfileForm user={user} /></Workspace>;
+  const role = user.roles.includes("manager") ? "manager" : user.role;
+  if (role !== "manager" && role !== "teacher" && role !== "student") redirect("/unauthorized");
+  return <Workspace user={{ firstName: user.firstName, role, canOpenAdmin: user.roles.includes("admin") }}><ProfileForm user={user} /></Workspace>;
 }

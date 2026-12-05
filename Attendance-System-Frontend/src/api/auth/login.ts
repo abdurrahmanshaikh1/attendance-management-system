@@ -9,6 +9,7 @@ type Account = {
   email: string;
   isVerified: boolean;
   role: { name: Role } | null;
+  roles?: Role[];
 };
 
 export async function login(data: Credentials) {

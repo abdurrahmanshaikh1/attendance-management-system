@@ -80,7 +80,7 @@ export default function Workspace({
   user,
   children,
 }: {
-  user: { firstName: string; role: keyof typeof navigation };
+  user: { firstName: string; role: keyof typeof navigation; canOpenAdmin?: boolean };
   children: React.ReactNode;
 }) {
   const path = usePathname();
@@ -281,6 +281,7 @@ export default function Workspace({
                 <div className="workspace-popover">
                   <p>Signed in as <strong>{user.firstName}</strong></p>
                   <Link onNavigate={closeNavigation} href={profilePath}>Profile & security</Link>
+                  {user.canOpenAdmin && <Link onNavigate={closeNavigation} href="/admin">Open Admin dashboard</Link>}
                   <Logout />
                   <button className="icon-button" onClick={() => setPanel(null)} aria-label="Close profile menu"><X size={16} /></button>
                 </div>
