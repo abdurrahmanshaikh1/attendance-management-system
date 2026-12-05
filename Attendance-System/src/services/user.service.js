@@ -7,6 +7,7 @@ import Role from "../models/role.model.js";
 import User from "../models/user.model.js";
 import AuthorizedMember from "../models/authorizedMember.model.js";
 import { AppError } from "../utils/errors.js";
+import { isValidFaceDescriptor } from "../utils/faceDescriptor.js";
 import {
   emailVerificationToken, passwordResetToken, publicAccount, readPasswordResetToken,
 } from "./sessionAuth.service.js";
@@ -14,7 +15,6 @@ import {
   emailPattern, findClaimAuthorization, findSignupAuthorization, normalizeEmail, validPassword,
 } from "./authorizedMember.service.js";
 
-const validDescriptor = (value) => Array.isArray(value) && value.length === 128 && value.every(Number.isFinite);
 const editableFields = ["firstName", "lastName", "phoneNumber"];
 
 function profileFields(input) {
@@ -73,7 +73,7 @@ class UserService {
     }
     const profile = profileFields(input);
     if (editableFields.some((field) => !profile[field])) throw new AppError("All profile fields are required.", 400);
-    if (!validDescriptor(input.faceDescriptor)) throw new AppError("Capture your face to register.", 400);
+    if (!isValidFaceDescriptor(input.faceDescriptor)) throw new AppError("Capture your face to register.", 400);
 
     const existing = await this.UserRepository.findUserbyEmail(email);
     if (existing) throw new AppError("An account already uses this email.", 409);
@@ -166,7 +166,7 @@ class UserService {
   }
 
   async enrollFace(userId, password, faceDescriptor) {
-    if (!validDescriptor(faceDescriptor)) throw new AppError("Capture your face to continue.", 400);
+    if (!isValidFaceDescriptor(faceDescriptor)) throw new AppError("Capture your face to continue.", 400);
     if (typeof password !== "string" || Buffer.byteLength(password) > 72) throw new AppError("Current password is required.", 400);
     const user = await User.findById(userId).select("+password");
     if (!user || !(await user.comparePassword(password))) throw new AppError("Invalid password.", 401);

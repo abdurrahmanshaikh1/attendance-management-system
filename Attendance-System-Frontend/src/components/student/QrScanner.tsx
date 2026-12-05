@@ -1,100 +1,60 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useCamera } from "@/hooks/useCamera";
 import jsQR from "jsqr";
 import { Camera, X, CheckCircle2, AlertTriangle, QrCode } from "lucide-react";
 
 interface QrScannerProps {
-  onScan: (token: string) => void;
+  onScan: (token: string) => boolean;
 }
 
 export default function QrScanner({ onScan }: QrScannerProps) {
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const { video: videoRef, status, stop, start, error: cameraError } = useCamera("environment");
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const rafRef = useRef<number | null>(null);
-  const mounted = useRef(false);
-
-  const [active, setActive] = useState(false);
-  const [scanned, setScanned] = useState("");
-  const [error, setError] = useState("");
-  const [opening, setOpening] = useState(false);
-
-  const releaseCamera = useCallback(() => {
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-    rafRef.current = null;
-  }, []);
-
-  const stopCamera = useCallback(() => {
-    releaseCamera();
-    setActive(false);
-  }, [releaseCamera]);
-
-  const tick = useCallback(function scanFrame() {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas || video.readyState !== video.HAVE_ENOUGH_DATA) {
-      rafRef.current = requestAnimationFrame(scanFrame);
-      return;
-    }
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0);
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const code = jsQR(imageData.data, imageData.width, imageData.height, {
-      inversionAttempts: "dontInvert",
-    });
-    if (code?.data) {
-      setScanned(code.data);
-      onScan(code.data);
-      stopCamera();
-      return;
-    }
-    rafRef.current = requestAnimationFrame(scanFrame);
-  }, [onScan, stopCamera]);
-
-  const startCamera = useCallback(async () => {
-    setError("");
-    setScanned("");
-    setOpening(true);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" }, audio: false,
-      });
-      if (!mounted.current || !videoRef.current) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      streamRef.current = stream;
-      videoRef.current.srcObject = stream;
-      await videoRef.current.play();
-      if (!mounted.current) return;
-      setActive(true);
-      rafRef.current = requestAnimationFrame(tick);
-    } catch {
-      releaseCamera();
-      if (mounted.current) setError("Camera access is unavailable. Check your permissions and try again.");
-    } finally {
-      if (mounted.current) setOpening(false);
-    }
-  }, [releaseCamera, tick]);
+  const [scanned, setScanned] = useState(false);
+  const [scanError, setScanError] = useState("");
+  const active = status === "ready";
+  const opening = status === "opening";
+  const error = cameraError || scanError;
 
   useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      releaseCamera();
-    };
-  }, [releaseCamera]);
+    if (!active) return;
+    let frame = 0;
+    function scan() {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      if (video && canvas && video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth && video.videoHeight) {
+        try {
+          if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
+          if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          if (!context) throw new Error("Missing canvas context");
+          context.drawImage(video, 0, 0);
+          const image = context.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(image.data, image.width, image.height, { inversionAttempts: "dontInvert" });
+          if (code?.data) {
+            stop();
+            setScanned(onScan(code.data));
+            return;
+          }
+        } catch {
+          stop();
+          setScanError("The QR camera frame could not be read. Restart the scanner and try again.");
+          return;
+        }
+      }
+      frame = requestAnimationFrame(scan);
+    }
+    frame = requestAnimationFrame(scan);
+    return () => cancelAnimationFrame(frame);
+  }, [active, onScan, stop, videoRef]);
 
-  const reset = () => {
-    setScanned("");
-    stopCamera();
-  };
+  function startCamera() {
+    setScanError("");
+    setScanned(false);
+    void start();
+  }
 
   return (
     <div>
@@ -103,7 +63,7 @@ export default function QrScanner({ onScan }: QrScannerProps) {
         className={`relative w-full rounded-xl overflow-hidden bg-[var(--surface)] border mb-4 flex items-center justify-center`}
         style={{ aspectRatio: "4/3", borderColor: active ? "rgba(112,225,204,0.4)" : scanned ? "rgba(104,250,221,0.4)" : "rgba(91,125,144,0.3)" }}
       >
-        {!active && !scanned && (
+        {!active && !opening && !scanned && (
           <div className="flex flex-col items-center gap-3 text-center px-4">
             <div className="w-16 h-16 rounded-2xl bg-[rgba(112,225,204,0.08)] flex items-center justify-center border-2 border-dashed border-[rgba(112,225,204,0.25)]">
               <QrCode size={30} className="text-[var(--primary)] opacity-70" />
@@ -114,7 +74,8 @@ export default function QrScanner({ onScan }: QrScannerProps) {
 
         <video
           ref={videoRef}
-          className={`w-full h-full object-cover ${active ? "block" : "hidden"}`}
+          className={`w-full h-full object-cover ${active || opening ? "block" : "hidden"}`}
+          aria-label="QR scanner camera preview"
           playsInline
           muted
         />
@@ -149,7 +110,6 @@ export default function QrScanner({ onScan }: QrScannerProps) {
             </div>
             <div className="text-center">
               <p className="text-sm font-bold text-[var(--success)]">QR Code Detected!</p>
-              <p className="text-xs text-[var(--muted)] mt-1 max-w-[180px] truncate">{scanned}</p>
             </div>
           </div>
         )}
@@ -162,21 +122,20 @@ export default function QrScanner({ onScan }: QrScannerProps) {
       )}
 
       {!scanned ? (
-        !active ? (
+        !active && !opening ? (
           <button
             id="start-qr-scanner-btn"
             onClick={startCamera}
-            disabled={opening}
             className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[var(--primary)] to-[#279d98] hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(39,157,152,0.35)] transition-all"
           >
-            <Camera size={16} /> {opening ? "Opening camera…" : "Start QR Scanner"}
+            <Camera size={16} /> Start QR Scanner
           </button>
         ) : (
           <button
-            onClick={stopCamera}
+            onClick={stop}
             className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold text-[var(--muted)] border border-[rgba(91,125,144,0.4)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] transition-all"
           >
-            <X size={16} /> Cancel Scan
+            <X size={16} /> {opening ? "Cancel camera startup" : "Cancel Scan"}
           </button>
         )
       ) : (
@@ -185,7 +144,7 @@ export default function QrScanner({ onScan }: QrScannerProps) {
             <CheckCircle2 size={14} /> QR scanned — proceed to face verification
           </div>
           <button
-            onClick={reset}
+            onClick={() => setScanned(false)}
             className="px-4 py-3 rounded-xl text-sm text-[var(--muted)] border border-[rgba(91,125,144,0.3)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] transition-colors"
           >
             Rescan
