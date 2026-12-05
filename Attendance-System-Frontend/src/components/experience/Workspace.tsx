@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -34,6 +34,7 @@ const navigation = {
     ["My courses", "/teacher/courses", BookOpen],
     ["Leave requests", "/teacher/leaves", CalendarDays],
     ["Students", "/teacher/students", Users],
+    ["People", "/teacher/people", Users],
     ["Attendance sessions", "/teacher/qr-generator", QrCode],
     ["Lectures & requests", "/teacher/lectures", CalendarDays],
     ["Reports", "/teacher/reports", ChartNoAxesCombined],

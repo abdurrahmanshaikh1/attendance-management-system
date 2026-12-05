@@ -1,18 +1,15 @@
-import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import { getEmailQueue } from "../queues/emailQueue.js";
 import config from "../config/environment.js";
 import MongoUserRepository from "../repositories/implementations/mongoUserRepository.js";
-import Role from "../models/role.model.js";
 import User from "../models/user.model.js";
-import AuthorizedMember from "../models/authorizedMember.model.js";
 import { AppError } from "../utils/errors.js";
 import { isValidFaceDescriptor } from "../utils/faceDescriptor.js";
 import {
   emailVerificationToken, passwordResetToken, publicAccount, readPasswordResetToken,
 } from "./sessionAuth.service.js";
 import {
-  emailPattern, findClaimAuthorization, findSignupAuthorization, normalizeEmail, validPassword,
+  emailPattern, findClaimAuthorization, findSignupAuthorization, normalizeEmail, validAuthorizationEmail, validPassword,
 } from "./authorizedMember.service.js";
 
 const editableFields = ["firstName", "lastName", "phoneNumber"];
@@ -68,7 +65,7 @@ class UserService {
       throw new AppError("Registration is unavailable because verification email is not configured. No account was created. Contact your manager.", 503);
     }
     const email = normalizeEmail(input.email);
-    if (!emailPattern.test(email) || !validPassword(input.password)) {
+    if (!validAuthorizationEmail(email) || !validPassword(input.password)) {
       throw new AppError("Enter a valid email and a password of at least eight characters and at most 72 bytes.", 400);
     }
     const profile = profileFields(input);
@@ -81,7 +78,7 @@ class UserService {
     let user;
     try {
       user = await User.create({
-        ...profile, email, password: input.password, faceDescriptor: input.faceDescriptor,
+        ...profile, email, password: input.password, faceDescriptor: input.faceDescriptor, signupPasswordRequired: true,
         ...(authorization && { membershipClaim: { authorizationId: authorization._id } }),
       });
     } catch (error) {
@@ -172,37 +169,6 @@ class UserService {
     if (!user || !(await user.comparePassword(password))) throw new AppError("Invalid password.", 401);
     const result = await User.updateOne({ _id: userId, "faceDescriptor.0": { $exists: false } }, { $set: { faceDescriptor } });
     if (!result.modifiedCount) throw new AppError("Face verification is already set up.", 409);
-  }
-
-  async updateUserRole(userId, newRoleId) {
-    if (!mongoose.isValidObjectId(newRoleId) && typeof newRoleId !== "string") throw new AppError("Invalid role.", 400);
-    const role = mongoose.isValidObjectId(newRoleId)
-      ? await Role.findById(newRoleId)
-      : await Role.findOne({ name: newRoleId });
-    if (!role || !["user", "student", "teacher", "manager"].includes(role.name)) {
-      throw new AppError("Choose an assignable role.", 400);
-    }
-    if (!mongoose.isValidObjectId(userId)) throw new AppError("User not found.", 404);
-    const previous = await User.findById(userId).select("roleId secondaryRoleId +membershipClaim")
-      .populate({ path: "roleId", select: "name", transform: (currentRole, id) => currentRole ?? id });
-    if (!previous) throw new AppError("User not found.", 404);
-    if (previous.roleId?.name === "admin" || previous.secondaryRoleId) {
-      throw new AppError("The reserved administrative role assignment cannot be changed here.", 403);
-    }
-    const conflict = () => new AppError("This account's role changed or a membership claim is in progress. Reload and retry.", 409);
-    const claim = previous.membershipClaim;
-    let claimGuard = { "membershipClaim.startedAt": null };
-    if (claim?.startedAt) {
-      if (!claim.appliedAt || !await AuthorizedMember.exists({ _id: claim.authorizationId, claimedUserId: userId })) throw conflict();
-      claimGuard = { "membershipClaim.authorizationId": claim.authorizationId, "membershipClaim.appliedAt": claim.appliedAt };
-    }
-    const user = await User.findOneAndUpdate(
-      { _id: userId, roleId: previous.roleId?._id ?? previous.roleId ?? null, secondaryRoleId: null, ...claimGuard },
-      { roleId: role._id },
-      { returnDocument: "after" },
-    ).populate("roleId", "name description");
-    if (!user) throw conflict();
-    return publicAccount(user);
   }
 
   getAllTeachers() {

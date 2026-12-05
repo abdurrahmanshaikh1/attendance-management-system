@@ -6,6 +6,7 @@ const schema = new mongoose.Schema({
   role: { type: String, enum: ["student", "teacher"], required: true },
   classId: { ...ref("classes"), required() { return this.role === "student"; } },
   state: { type: String, enum: ["active", "inactive"], default: "active", required: true },
+  revokedAt: Date,
   approvedUserId: ref("users"),
   approvedRoleId: ref("role"),
   claimStartedAt: Date,

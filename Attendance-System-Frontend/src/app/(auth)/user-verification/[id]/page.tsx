@@ -72,7 +72,13 @@ export default function VerificationPage() {
           )}
         </>
       ) : verification.isSuccess ? (
-        <p role="status">Your email address is confirmed. Sign in to continue.</p>
+        <p role="status">
+          {verification.data?.pendingAccess
+            ? "Your email is confirmed. Ask your Manager to authorize this email before you can access the attendance system."
+            : verification.data?.role === "student" || verification.data?.role === "teacher"
+              ? `Your ${verification.data.role} access is active. Sign in to continue.`
+              : "Your email address is confirmed. Sign in to continue."}
+        </p>
       ) : (
         <>
           <p>Confirm this link to finish setting up your attendance account.</p>
@@ -80,10 +86,16 @@ export default function VerificationPage() {
             method="post"
             onSubmit={(event) => {
               event.preventDefault();
-              verification.mutate(id);
+              const password = String(new FormData(event.currentTarget).get("password"));
+              verification.mutate({ token: id, ...(password && { password }) });
             }}
             className="mt-5 space-y-3"
           >
+            <label className="block text-sm font-medium">Registration password
+              <input name="password" type="password" autoComplete="current-password"
+                className="mt-2 block w-full rounded-lg border border-[var(--border)] p-3" />
+            </label>
+            <p className="text-sm text-[var(--muted)]">Enter the password you signed up with, or the initial password provided by your Manager.</p>
             <button className="primary-link disabled:opacity-60" disabled={!ready || verification.isPending}>
               {verification.isPending ? "Verifying…" : "Confirm email address"}
             </button>

@@ -3,10 +3,11 @@ import * as api from "@/api";
 import { Course } from "@/components/manager/types";
 
 
-export const useGetCourses = () => {
+export const useGetCourses = (enabled = true) => {
     return useQuery({
         queryKey: ["allCourses"],
         queryFn: api.getAllCourses,
+        enabled,
         retry: 0
     })
 }

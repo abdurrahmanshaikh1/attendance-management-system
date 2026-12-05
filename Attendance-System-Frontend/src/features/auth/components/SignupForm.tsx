@@ -89,7 +89,7 @@ const SignupForm = () => {
                     {isSuccess && (
                         <div className="flex items-center gap-3 bg-green-50 text-green-600 px-4 py-3 rounded-2xl border border-green-200 mb-6">
                             <Sparkles size={17} className="flex-shrink-0" />
-                            <p className="text-sm font-medium">Account created. Check your inbox for the verification link.</p>
+                            <p className="text-sm font-medium">Account created. Check your inbox for the verification link and keep your registration password handy. Your email must be authorized by your Manager to receive attendance access.</p>
                         </div>
                     )}
 

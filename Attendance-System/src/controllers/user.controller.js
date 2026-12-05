@@ -1,10 +1,9 @@
 import UserService from "../services/user.service.js";
+import { updatePeopleRole } from "../services/people.service.js";
 
 class UserController {
     constructor() {
         this.userService = new UserService();
-
-        this.updateUserRole = this.updateUserRole.bind(this);
 
         this.getAllTeachers = this.getAllTeachers.bind(this);
 
@@ -12,52 +11,18 @@ class UserController {
 
         this.getAllStudents = this.getAllStudents.bind(this);
     }
-    async updateUserRole(req, res, next) {
-        try {
-            const { id } = req.params;
-            const { roleId } = req.body;
-            if (id === req.userId) {
-                return res.status(400).json({ success: false, message: "Ask another manager to change your role." });
-            }
-
-            if (!roleId) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Role is required"
-                });
-            }
-
-            const updatedUser = await this.userService.updateUserRole(id, roleId);
-
-            if (!updatedUser) {
-                return res.status(404).json({
-                    success: false,
-                    message: "User not found"
-                });
-            }
-
-            const safeUser = {
-                _id: updatedUser._id,
-                email: updatedUser.email,
-                firstName: updatedUser.firstName,
-                lastName: updatedUser.lastName,
-                phoneNumber: updatedUser.phoneNumber,
-                isVerified: updatedUser.isVerified,
-                role: updatedUser.role
-                    ? { _id: updatedUser.role._id, name: updatedUser.role.name }
-                    : null,
-            };
-
-            return res.status(200).json({
-                success: true,
-                message: "User role updated successfully",
-                user: safeUser,
-            });
-        } catch (error) {
-            next(error);
+    async updateUserRole(req, res) {
+        if (typeof req.body?.roleId !== "string") {
+            return res.status(400).json({ success: false, message: "Choose a role." });
         }
+        const user = await updatePeopleRole(req, req.params.id, req.body.roleId);
+        res.json({ success: true, message: "User role updated successfully", user });
     }
 
+    async removeUserRole(req, res) {
+        const user = await updatePeopleRole(req, req.params.id, null);
+        res.json({ success: true, message: "User access removed.", user });
+    }
     async updateUser(req,res,next){
         const userData = req.body;
         const user = await this.userService.update(req.userId,userData);

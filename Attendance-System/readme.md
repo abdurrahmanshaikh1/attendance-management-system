@@ -32,7 +32,15 @@ A Manager creates the semester, classes, courses, enrollments, and timetable. A 
 
 ## Verify
 
-Run `npm test` in the backend with both local services running. It uses a disposable MongoDB database and isolated Redis sessions. It checks seeding, login, refresh, logout, role and resource access, academic setup, attendance history, and server-side face inference. Run `npm run build` in the frontend to check the production build.
+Run `npm test` in the backend with both local services running. Use a local MongoDB replica set (a single-node replica set is enough) because verification and Manager demotions use transactions. It uses a disposable MongoDB database and isolated Redis sessions. It checks seeding, login, refresh, logout, role and resource access, academic setup, attendance history, and server-side face inference. Run `npm run build` in the frontend to check the production build.
+
+## People and roles
+
+The API ensures the Manager, Teacher, Student and Admin role definitions at startup. It uses the configured `MONGO_URI`, preserves existing role IDs and descriptions, and leaves account roles untouched. Use a MongoDB replica set or Atlas for the application database. Existing Admin secondary access continues to be managed through the reserved Admin workflow.
+
+Managers can preview and confirm batches of up to 100 Student or Teacher addresses. Students receive the selected class enrollment when their account is verified. New registrations require the signed email link and the registration password. Existing reviewed accounts retain their claim flow. A verified but unapproved signup remains pending until a Manager or Teacher with the appropriate permissions assigns a role.
+
+Removing an authorization revokes future claims and keeps the record for history. To revoke the role of an account that already registered, remove the role in People. Role changes invalidate the account's existing sessions.
 
 ## Production hosting
 

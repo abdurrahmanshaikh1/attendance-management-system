@@ -1,10 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import * as api from "@/api";
 
-export const useGetClasses = ()=>{
+export const useGetClasses = (enabled = true)=>{
     return useQuery({
         queryKey:["classes"],
         queryFn:api.getClasses,
+        enabled,
         retry:0
     })
 };
