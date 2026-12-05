@@ -1,5 +1,6 @@
 import UserService from "../services/user.service.js";
 import User from "../models/user.model.js";
+import config from "../config/environment.js";
 import {
   accessLifetime, authenticate, issueSession, publicAccount, readAccessToken,
   readEmailVerificationToken, revokeSession,
@@ -8,7 +9,7 @@ import { AppError } from "../utils/errors.js";
 import { claimAvailability, claimMembership } from "../services/authorizedMember.service.js";
 
 export function authCookieOptions() {
-  return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" };
+  return { httpOnly: true, secure: config.IS_PRODUCTION, sameSite: "lax", path: "/" };
 }
 
 export function setSessionCookies(res, session) {

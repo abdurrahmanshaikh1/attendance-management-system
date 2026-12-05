@@ -11,7 +11,7 @@ try {
     if (!config[name]) throw new Error(`Set ${name} before starting the server.`);
   }
   if (config.JWT_SECRET === config.REFRESH_SECRET) throw new Error("Use distinct JWT secrets.");
-  if (process.env.NODE_ENV === "production" && new URL(config.FRONTEND_URL).protocol !== "https:") {
+  if (config.IS_PRODUCTION && new URL(config.FRONTEND_URL).protocol !== "https:") {
     throw new Error("Set FRONTEND_URL to the production HTTPS frontend origin.");
   }
   await connecDb();

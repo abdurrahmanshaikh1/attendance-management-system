@@ -26,8 +26,6 @@ class classController {
                 data: classes
             })
         } catch (error) {
-            console.log(error);
-
             throw new AppError("error in fetching class", 500, error);
         }
     }
