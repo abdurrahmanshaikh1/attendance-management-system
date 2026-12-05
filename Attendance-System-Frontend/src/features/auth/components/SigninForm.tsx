@@ -11,6 +11,15 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import LabelInput from './LabelInput';
 
+const googleSignInMessages = new Map([
+  ["interrupted", "Google sign-in did not finish. Try again in this tab."],
+  ["state-cookie-missing", "The Google sign-in session cookie was missing. Start again here in a browser that allows cookies for this site."],
+  ["state-mismatch", "This Google sign-in attempt no longer matches your session. Start again and complete sign-in in one tab."],
+  ["failed", "Google sign-in requires a verified attendance account with the same email. You can also use your attendance password."],
+  ["processing-error", "We could not complete Google sign-in. Try again or use your attendance password."],
+  ["unavailable", "Google sign-in is unavailable."],
+]);
+
 const SigninForm = () => {
   const [errormsg, seterrormsg] = useState("");
   const ready = useHydrated();
@@ -19,6 +28,7 @@ const SigninForm = () => {
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect");
   const google = searchParams.get("google");
+  const googleMessage = googleSignInMessages.get(google ?? "");
   const passwordChanged = searchParams.get("passwordChanged") === "1";
 
   const { register, handleSubmit, formState: { errors } } = useForm<{
@@ -66,10 +76,10 @@ const SigninForm = () => {
 
           {/* Error Message */}
           {passwordChanged && !errormsg && <p role="status" className="mb-5 text-sm">Password changed. Sign in with your new password.</p>}
-          {(errormsg || google) && (
+          {(errormsg || googleMessage) && (
             <div role="alert" className="flex items-center gap-3 bg-red-50 text-red-600 px-4 py-3 rounded-2xl border border-red-200 mb-8 animate-in fade-in slide-in-from-top-2 duration-300">
               <AlertCircle size={18} />
-              <p className="text-sm font-semibold">{errormsg || (google === "unavailable" ? "Google sign-in is unavailable." : "Google sign-in requires a verified attendance account.")}</p>
+              <p className="text-sm font-semibold">{errormsg || googleMessage}</p>
             </div>
           )}
 

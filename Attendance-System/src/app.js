@@ -107,6 +107,7 @@ if (callbackURL) {
     console.info("[google-oauth] callbackURL =", callbackURL.href);
   }
   const failure = `${frontendOrigin}/login?google=failed`;
+  const interrupted = `${frontendOrigin}/login?google=interrupted`;
   const completePath = "/auth/google/complete";
   const callbackOnFrontend = callbackURL.origin === frontendOrigin;
   app.use(passport.initialize());
@@ -118,10 +119,26 @@ if (callbackURL) {
     try {
       const details = profile._json;
       const email = details?.email?.toLowerCase();
-      if (!details?.email_verified || !(email?.endsWith("@gmail.com") || details.hd)) return done(null, false);
+      if (!details?.email_verified) {
+        console.info("[google-oauth] Google email is unverified");
+        return done(null, false);
+      }
+      if (!(email?.endsWith("@gmail.com") || details.hd)) {
+        console.info("[google-oauth] Google is not authoritative for the email");
+        return done(null, false);
+      }
+      const emailCollation = { locale: "en", strength: 2 };
       const account = await User.findOne({ email, isVerified: true })
-        .collation({ locale: "en", strength: 2 }).populate("roleId", "name description");
-      done(null, account || false);
+        .collation(emailCollation).populate("roleId", "name description");
+      if (account) return done(null, account);
+
+      // Keep the public response generic and log only a reason, without account data.
+      const existing = await User.exists({ email }).collation(emailCollation)
+        .exec().catch(() => undefined);
+      console.info(existing === undefined ? "[google-oauth] Attendance account status unavailable"
+        : existing ? "[google-oauth] Attendance account is unverified"
+          : "[google-oauth] No matching attendance account");
+      return done(null, false);
     } catch (error) {
       done(error);
     }
@@ -134,11 +151,17 @@ if (callbackURL) {
   app.get(callbackOnFrontend ? callbackPath : completePath, (req, res, next) => {
     res.clearCookie("googleState", authCookieOptions());
     if (req.query.error || typeof req.query.code !== "string" || !req.query.code ||
-        !req.cookies.googleState || req.query.state !== req.cookies.googleState) return res.redirect(failure);
+        typeof req.query.state !== "string" || !req.query.state) return res.redirect(interrupted);
+    if (!req.cookies.googleState) return res.redirect(`${frontendOrigin}/login?google=state-cookie-missing`);
+    if (req.query.state !== req.cookies.googleState) return res.redirect(`${frontendOrigin}/login?google=state-mismatch`);
     next();
   }, passport.authenticate("google", { session: false, failureRedirect: failure }), async (req, res) => {
     setSessionCookies(res, await issueSession(req.user));
     res.redirect(frontendOrigin);
+  }, (error, _req, res, next) => {
+    if (res.headersSent) return next(error);
+    console.error("[google-oauth] Sign-in processing failed");
+    return res.redirect(`${frontendOrigin}/login?google=processing-error`);
   });
   if (!callbackOnFrontend) {
     app.get(callbackPath, (req, res) => {
