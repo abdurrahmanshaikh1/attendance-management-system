@@ -77,7 +77,7 @@ if (mode) {
     assert.deepEqual(callback.headers.getSetCookie(), []);
 
     const rejected = await request(completion.pathname + completion.search);
-    assert.equal(rejected.headers.get("location"), frontend + "/login?google=interrupted");
+    assert.equal(rejected.headers.get("location"), frontend + "/login?google=state-cookie-missing");
     assert.match(rejected.headers.getSetCookie()[0], /^googleState=;/);
     assert.equal(rejected.headers.getSetCookie().length, 1);
 
@@ -90,8 +90,30 @@ if (mode) {
 
     const invalidState = new URLSearchParams({ code: "provider/test-code", state: "mismatched-state" });
     const mismatched = await request("/auth/google/complete?" + invalidState, { headers: { Cookie: stateCookie.split(";")[0] } });
-    assert.equal(mismatched.headers.get("location"), frontend + "/login?google=interrupted");
+    assert.equal(mismatched.headers.get("location"), frontend + "/login?google=state-mismatch");
     assert.equal(mismatched.headers.getSetCookie().length, 1);
+  });
+
+  test("Google exchange errors redirect without exposing provider details", async (t) => {
+    const strategy = passport._strategy("google");
+    t.mock.method(strategy._oauth2, "getOAuthAccessToken", (_code, _params, callback) => {
+      callback({ statusCode: 400, data: '{"error":"invalid_grant","error_description":"private-provider-detail"}' });
+    });
+    const lookup = t.mock.method(User, "findOne", () => assert.fail("Failed exchange must not look up an account"));
+    const log = t.mock.method(console, "error", () => {});
+    const request = await start(t);
+    const initiation = await request("/auth/google");
+    const state = new URL(initiation.headers.get("location")).searchParams.get("state");
+    const stateCookie = initiation.headers.getSetCookie()[0].split(";")[0];
+    const response = await request("/auth/google/complete?" + new URLSearchParams({ code: "test-code", state }), {
+      headers: { Cookie: stateCookie },
+    });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), frontend + "/login?google=processing-error");
+    assert.equal(response.headers.getSetCookie().length, 1);
+    assert.equal(lookup.mock.callCount(), 0);
+    assert.deepEqual(log.mock.calls.map(({ arguments: args }) => args), [["[google-oauth] Sign-in processing failed"]]);
+    assert.doesNotMatch(await response.text(), /private-provider-detail/);
   });
 
   for (const [name, profile, accountExists, reason] of [

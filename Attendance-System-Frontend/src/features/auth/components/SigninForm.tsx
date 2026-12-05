@@ -11,6 +11,15 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import LabelInput from './LabelInput';
 
+const googleSignInMessages = new Map([
+  ["interrupted", "Google sign-in did not finish. Try again in this tab."],
+  ["state-cookie-missing", "The Google sign-in session cookie was missing. Start again here in a browser that allows cookies for this site."],
+  ["state-mismatch", "This Google sign-in attempt no longer matches your session. Start again and complete sign-in in one tab."],
+  ["failed", "Google sign-in requires a verified attendance account with the same email. You can also use your attendance password."],
+  ["processing-error", "We could not complete Google sign-in. Try again or use your attendance password."],
+  ["unavailable", "Google sign-in is unavailable."],
+]);
+
 const SigninForm = () => {
   const [errormsg, seterrormsg] = useState("");
   const ready = useHydrated();
@@ -19,11 +28,7 @@ const SigninForm = () => {
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect");
   const google = searchParams.get("google");
-  const googleMessage = google === "interrupted"
-    ? "Google sign-in did not finish. Try again in this tab."
-    : google === "failed"
-      ? "Google sign-in requires a verified attendance account with the same email. You can also use your attendance password."
-      : google === "unavailable" ? "Google sign-in is unavailable." : null;
+  const googleMessage = googleSignInMessages.get(google ?? "");
   const passwordChanged = searchParams.get("passwordChanged") === "1";
 
   const { register, handleSubmit, formState: { errors } } = useForm<{

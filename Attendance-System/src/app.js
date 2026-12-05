@@ -151,11 +151,17 @@ if (callbackURL) {
   app.get(callbackOnFrontend ? callbackPath : completePath, (req, res, next) => {
     res.clearCookie("googleState", authCookieOptions());
     if (req.query.error || typeof req.query.code !== "string" || !req.query.code ||
-        !req.cookies.googleState || req.query.state !== req.cookies.googleState) return res.redirect(interrupted);
+        typeof req.query.state !== "string" || !req.query.state) return res.redirect(interrupted);
+    if (!req.cookies.googleState) return res.redirect(`${frontendOrigin}/login?google=state-cookie-missing`);
+    if (req.query.state !== req.cookies.googleState) return res.redirect(`${frontendOrigin}/login?google=state-mismatch`);
     next();
   }, passport.authenticate("google", { session: false, failureRedirect: failure }), async (req, res) => {
     setSessionCookies(res, await issueSession(req.user));
     res.redirect(frontendOrigin);
+  }, (error, _req, res, next) => {
+    if (res.headersSent) return next(error);
+    console.error("[google-oauth] Sign-in processing failed");
+    return res.redirect(`${frontendOrigin}/login?google=processing-error`);
   });
   if (!callbackOnFrontend) {
     app.get(callbackPath, (req, res) => {
