@@ -159,8 +159,8 @@ if (mode) {
     });
   }
 
-  for (const role of ["manager", "teacher", "student"]) {
-    test(`a verified Google account keeps its existing ${role} role and session behavior`, async (t) => {
+  for (const [role, secondary] of [["manager"], ["admin"], ["manager", "admin"], ["teacher"], ["student"]]) {
+    test(`a verified Google account keeps its existing ${[role, secondary].filter(Boolean).join(" + ")} access`, async (t) => {
       const account = {
         _id: "507f1f77bcf86cd799439011",
         email: role === "manager" ? "attendance-test@school.example.test" : "attendance-test@gmail.com",
@@ -168,6 +168,7 @@ if (mode) {
         lastName: "Test",
         isVerified: true,
         roleId: { name: role },
+        ...(secondary && { secondaryRoleId: { name: secondary } }),
       };
       const strategy = passport._strategy("google");
       t.mock.method(strategy._oauth2, "getOAuthAccessToken", (code, params, callback) => {
@@ -218,6 +219,7 @@ if (mode) {
       const user = (await identity.json()).data.user;
       assert.equal(user._id, account._id);
       assert.equal(user.role.name, role);
+      assert.deepEqual(user.roles, [role, secondary].filter(Boolean));
       assert.equal(createUser.mock.callCount(), 0);
       assert.equal((await request("/api/auth/logout", { method: "POST", headers })).status, 200);
       assert.equal((await request("/api/auth/me", { headers })).status, 401);

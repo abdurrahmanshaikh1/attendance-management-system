@@ -36,18 +36,18 @@ export async function bootstrapManager(client, { mode, database, email }) {
     requireCondition(matchingRoles.length < 2 && (!matchingRoles.length || matchingRoles[0].name === "manager"),
       "Manager role records are ambiguous.");
     const role = matchingRoles[0];
-    requireCondition(!role || !await users.findOne({ roleId: role._id }, { session, projection: { _id: 1 } }),
+    requireCondition(!role || !await users.findOne({ $or: [{ roleId: role._id }, { secondaryRoleId: role._id, roleId: { $ne: null } }] }, { session, projection: { _id: 1 } }),
       "A Manager account already exists.");
 
     const accounts = await users.find({ email: normalizedEmail }, {
-      session, collation: emailCollation, projection: { email: 1, isVerified: 1, isSample: 1, roleId: 1 },
+      session, collation: emailCollation, projection: { email: 1, isVerified: 1, isSample: 1, roleId: 1, secondaryRoleId: 1 },
     }).limit(2).toArray();
     requireCondition(accounts.length === 1, accounts.length
       ? "More than one account matches the email." : "Register the account and verify its email first.");
     const [account] = accounts;
     requireCondition(account.isVerified === true && account.isSample !== true,
       "The account must be verified through the application and must be a real account.");
-    requireCondition(account.roleId == null, "The account already has a role.");
+    requireCondition(account.roleId == null && account.secondaryRoleId == null, "The account already has a role.");
     requireCondition(!await members.findOne({ normalizedEmail, state: "active" }, {
       session, projection: { _id: 1 },
     }), "Resolve the existing active membership authorization before bootstrap.");
@@ -65,7 +65,7 @@ export async function bootstrapManager(client, { mode, database, email }) {
       requireCondition(receipt?.status === "applied", "No applied bootstrap is available to roll back.");
       const restoredRole = receipt.hadRoleField ? { $set: { roleId: null } } : { $unset: { roleId: "" } };
       const result = await users.updateOne({
-        _id: receipt.userId, email: normalizedEmail, roleId: receipt.roleId,
+        _id: receipt.userId, email: normalizedEmail, roleId: receipt.roleId, secondaryRoleId: null,
       }, restoredRole, { session, collation: emailCollation });
       requireCondition(result.modifiedCount === 1,
         "The selected account no longer matches the bootstrap grant.");
@@ -85,7 +85,7 @@ export async function bootstrapManager(client, { mode, database, email }) {
       hadRoleField: Object.hasOwn(account, "roleId"), status: "applied", appliedAt: now,
     }, { session });
     const result = await users.updateOne({
-      _id: account._id, email: account.email, isVerified: true, isSample: { $ne: true }, roleId: null,
+      _id: account._id, email: account.email, isVerified: true, isSample: { $ne: true }, roleId: null, secondaryRoleId: null,
     }, { $set: { roleId } }, { session });
     requireCondition(result.modifiedCount === 1, "Account changed before the role could be assigned.");
     return "First Manager role assigned.";

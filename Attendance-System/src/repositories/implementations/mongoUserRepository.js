@@ -18,7 +18,7 @@ class MongoUserRepository extends IUserRepository {
   async findUserbyEmail (email) {
     if (typeof email !== "string") return null
     return userModel.findOne({ email }).collation({ locale: "en", strength: 2 })
-      .select("+password").populate("roleId", "name description")
+      .select("+password").populate("roleId secondaryRoleId", "name description")
   }
 
   async findUserbyId (Id) {

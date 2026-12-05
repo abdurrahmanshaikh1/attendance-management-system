@@ -160,7 +160,7 @@ class UserService {
   async update(userId, input) {
     const fields = profileFields(input ?? {});
     const user = await User.findByIdAndUpdate(userId, fields, { returnDocument: "after", runValidators: true })
-      .populate("roleId", "name description");
+      .populate("roleId secondaryRoleId", "name description");
     if (!user) throw new AppError("User not found.", 404);
     return publicAccount(user);
   }
@@ -183,10 +183,12 @@ class UserService {
       throw new AppError("Choose an assignable role.", 400);
     }
     if (!mongoose.isValidObjectId(userId)) throw new AppError("User not found.", 404);
-    const previous = await User.findById(userId).select("roleId +membershipClaim")
+    const previous = await User.findById(userId).select("roleId secondaryRoleId +membershipClaim")
       .populate({ path: "roleId", select: "name", transform: (currentRole, id) => currentRole ?? id });
     if (!previous) throw new AppError("User not found.", 404);
-    if (previous.roleId?.name === "admin") throw new AppError("The reserved admin role cannot be reassigned.", 403);
+    if (previous.roleId?.name === "admin" || previous.secondaryRoleId) {
+      throw new AppError("The reserved administrative role assignment cannot be changed here.", 403);
+    }
     const conflict = () => new AppError("This account's role changed or a membership claim is in progress. Reload and retry.", 409);
     const claim = previous.membershipClaim;
     let claimGuard = { "membershipClaim.startedAt": null };
@@ -195,7 +197,7 @@ class UserService {
       claimGuard = { "membershipClaim.authorizationId": claim.authorizationId, "membershipClaim.appliedAt": claim.appliedAt };
     }
     const user = await User.findOneAndUpdate(
-      { _id: userId, roleId: previous.roleId?._id ?? previous.roleId ?? null, ...claimGuard },
+      { _id: userId, roleId: previous.roleId?._id ?? previous.roleId ?? null, secondaryRoleId: null, ...claimGuard },
       { roleId: role._id },
       { returnDocument: "after" },
     ).populate("roleId", "name description");

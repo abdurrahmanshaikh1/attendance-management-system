@@ -13,7 +13,7 @@ const adminLayout = async ({ children }: { children: React.ReactNode }) => {
 
         }
     }
-    if (user.role !== "admin") {
+    if (!user.roles.includes("admin")) {
         redirect("/unauthorized");
     }
 

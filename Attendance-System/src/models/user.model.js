@@ -57,6 +57,10 @@ const userSchema = new mongoose.Schema(
       ref: "role",
       index: true,
     },
+    secondaryRoleId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "role",
+    },
     resume: [{
       type: mongoose.Schema.Types.ObjectId,
       ref: "resume"

@@ -162,7 +162,35 @@ try {
     assert.equal(user.isVerified, true);
     assert.equal(user.role.name, name);
   }
-  console.log("PASS login, token rotation, guarded role assignment and Admin isolation");
+  await request("PUT", roleTarget, 400, "manager", { roleId: "admin" });
+  for (const [role, expected] of [["manager", ["manager"]], ["admin", ["admin"]]]) {
+    const { data: { user } } = await request("GET", "/api/auth/me", 200, role);
+    assert.deepEqual(user.roles, expected);
+  }
+  const managerRole = await Role.findOne({ name: "manager" });
+  await request("PUT", roleTarget, 200, "manager", { roleId: "manager" });
+  for (const [primary, secondary, expected] of [
+    ["manager", adminRole, ["manager", "admin"]],
+    ["admin", managerRole, ["admin", "manager"]],
+  ]) {
+    // Grant and revoke while the original session is active. The server must read live roles.
+    await User.updateOne({ _id: identities[primary] }, { $set: { secondaryRoleId: secondary._id } });
+    assert.deepEqual((await request("POST", "/api/auth/refresh", 200, primary)).data.user.roles, expected);
+    assert.deepEqual((await request("GET", "/api/auth/me", 200, primary)).data.user.roles, expected);
+    await request("GET", "/api/role", 200, primary);
+    await request("GET", "/api/attendance/dashboard", 200, primary);
+    await request("GET", "/api/course/mycourses", 403, primary);
+    await request("GET", "/api/session/active", 403, primary);
+    await request("PUT", "/api/auth/" + identities[primary] + "/role", 403, "other", { roleId: "teacher" });
+    await User.updateOne({ _id: identities[primary] }, { $unset: { secondaryRoleId: "" } });
+    assert.deepEqual((await request("GET", "/api/auth/me", 200, primary)).data.user.roles, [primary]);
+    await request("GET", "/api/role", primary === "manager" ? 200 : 403, primary);
+  }
+  await request("PUT", roleTarget, 200, "manager", { roleId: "teacher" });
+  await User.updateOne({ _id: identities.teacher }, { $set: { secondaryRoleId: adminRole._id } });
+  assert.deepEqual((await request("GET", "/api/auth/me", 200, "teacher")).data.user.roles, ["teacher"]);
+  await User.updateOne({ _id: identities.teacher }, { $unset: { secondaryRoleId: "" } });
+  console.log("PASS Manager-only, Admin-only and combined access, live role changes, session refresh and role boundaries");
 
   const invite = {
     firstName: "Verification", lastName: "Invite", email: `invite-${suffix}@example.com`,

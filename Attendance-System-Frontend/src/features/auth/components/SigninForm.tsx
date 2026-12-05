@@ -10,6 +10,7 @@ import { useDispatch } from 'react-redux';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import LabelInput from './LabelInput';
+import { effectiveRoles, signInDestination } from '@/lib/roleAccess';
 
 const googleSignInMessages = new Map([
   ["interrupted", "Google sign-in did not finish. Try again in this tab."],
@@ -43,12 +44,9 @@ const SigninForm = () => {
     loginUser(formData, {
       onSuccess: (user) => {
         const role = user.role?.name || "user";
-        dispatch(setUser({ ...user, id: user._id, role }));
-        const home = !user.isVerified ? "/un-verified" :
-          role === "student" ? "/" : role === "user" ? "/unauthorized" : `/${role}`;
-        const allowedRedirect = role === "student" ? ["/","/attendance","/leaves"].includes(redirect||"") :
-          redirect === home || redirect?.startsWith(`${home}/`);
-        router.replace(user.isVerified && allowedRedirect && redirect && !redirect.includes("\\") ? redirect : home);
+        const roles = effectiveRoles(role, user.roles);
+        dispatch(setUser({ ...user, id: user._id, role, roles }));
+        router.replace(signInDestination(role, roles, user.isVerified, redirect));
         router.refresh();
       },
       onError: (err) => {
