@@ -15,6 +15,7 @@ type Member = {
   classId?: ClassSection;
   state: "active" | "inactive";
   claimedAt?: string;
+  revokedAt?: string;
   claimStartedAt?: string;
   approvedUserId?: string;
 };
@@ -95,7 +96,8 @@ export default function AuthorizedMembers() {
   const preview = useMutation({ mutationFn: async (batch: Batch) => (await api.post<Result>(`${endpoint}/preview`, batch)).data });
   const confirm = useMutation({ mutationFn: async (batch: Batch) => (await api.post<Result>(`${endpoint}/confirm`, batch)).data, onSuccess: refresh });
   const update = useMutation({
-    mutationFn: ({ id, ...fields }: { id: string; classId?: string; state?: Member["state"] }) => api.patch(`${endpoint}/${id}`, fields),
+    mutationFn: ({ id, revoke, ...fields }: { id: string; revoke?: boolean; classId?: string; state?: Member["state"] }) =>
+      revoke ? api.delete(`${endpoint}/${id}`) : api.patch(`${endpoint}/${id}`, fields),
     onSuccess: () => { setEditing(null); return refresh(); },
   });
   const resetBatch = () => { preview.reset(); confirm.reset(); setApprovedUserIds([]); };
@@ -120,7 +122,7 @@ export default function AuthorizedMembers() {
         ))}
       </div>
 
-      <form className="experience-panel space-y-4" onSubmit={(event) => {
+      <form id="bulk-authorize" className="experience-panel space-y-4" onSubmit={(event) => {
         event.preventDefault();
         confirm.reset();
         setApprovedUserIds([]);
@@ -131,10 +133,10 @@ export default function AuthorizedMembers() {
         <fieldset disabled={blocked} className="min-w-0 space-y-4">
           {role === "student" && <ClassSelectors {...selectorData} target={target} change={(value) => { setTarget(value); resetBatch(); }} />}
           <label className="block text-sm">Email addresses
-            <textarea className={field} rows={5} maxLength={150000} required value={emails}
+            <textarea className={field} rows={5} maxLength={30000} required value={emails}
               onChange={(event) => { setEmails(event.target.value); resetBatch(); }} />
           </label>
-          <p className="text-sm text-[var(--muted)]">Paste up to 500 addresses separated by new lines, commas, or semicolons.</p>
+          <p className="text-sm text-[var(--muted)]">Paste up to 100 addresses separated by new lines, commas, or semicolons.</p>
           <button className="secondary-link" type="submit">{preview.isPending ? "Checking…" : "Preview emails"}</button>
         </fieldset>
         {(preview.error || confirm.error) && <p role="alert">{(preview.error ?? confirm.error)?.message}</p>}
@@ -148,9 +150,13 @@ export default function AuthorizedMembers() {
                 </div>
               ))}
             </dl>
-            <ul className="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-[var(--border)] p-3 text-sm" aria-label="Email results" tabIndex={0}>
-              {result.rows.map((row, index) => (
-                <li key={index} className="grid gap-1 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="max-h-64 space-y-3 overflow-y-auto rounded-lg border border-[var(--border)] p-3 text-sm" role="region" aria-label="Email results" tabIndex={0}>
+              {(Object.keys(outcomeLabels) as Outcome[]).filter((status) => result.counts[status]).map((status) => (
+                <section key={status}>
+                  <h4 className="font-semibold">{outcomeLabels[status]}</h4>
+                  <ul className="space-y-2">
+                    {result.rows.filter((row) => row.status === status).map((row, index) => (
+                      <li key={index} className="grid gap-1 sm:grid-cols-[minmax(0,1fr)_auto]">
                   <span className="break-all">{row.email}</span>
                   <span>{outcomeLabels[row.status]}{row.alreadyRegistered && " · Already registered"}</span>
                   {!confirm.data && row.account && (
@@ -164,9 +170,12 @@ export default function AuthorizedMembers() {
                       {row.account.faceBlocked && " · Claim blocked pending verification of face enrollment ownership"}
                     </label>
                   )}
-                </li>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
             {canReview && (
               <p className="text-sm text-[var(--muted)]">
                 Approved account owners can use Resend verification email on the sign-in page to request a claim link.
@@ -190,7 +199,7 @@ export default function AuthorizedMembers() {
         )}
       </form>
 
-      <section className="experience-panel min-w-0 space-y-4">
+      <section id="authorized-list" className="experience-panel min-w-0 space-y-4">
         <h2 className="text-lg font-semibold">Authorized {role === "student" ? "students" : "teachers"}</h2>
         <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); setPage(1); setSearch(draftSearch.trim()); }}>
           <label className="min-w-0 text-sm">Search by email prefix
@@ -220,22 +229,29 @@ export default function AuthorizedMembers() {
               <thead><tr><th scope="col" className="p-2">Email</th>{role === "student" && <th scope="col" className="p-2">Class</th>}<th scope="col" className="p-2">Status</th><th scope="col" className="p-2">Actions</th></tr></thead>
               <tbody>{list.data.data.map((member) => {
                 const classroom = member.classId;
-                const editable = !member.claimedAt && !member.claimStartedAt;
-                const state = member.state === "active" ? "inactive" : "active";
+                const editable = !member.revokedAt && !member.claimedAt && !member.claimStartedAt;
+                const mayRevoke = member.state === "active" && (editable || Boolean(member.claimedAt));
                 return (
                   <tr key={member._id} className="border-t border-[var(--border)]">
                     <td className="break-all p-2">{member.normalizedEmail}</td>
                     {role === "student" && <td className="p-2">{classroom ? `${classroom.name} · ${classroom.section}` : "Unavailable"}</td>}
-                    <td className="p-2">{member.claimedAt ? "Claimed" : member.claimStartedAt ? "Claim in progress" : member.state === "inactive" ? "Inactive" : member.approvedUserId ? "Approved · Awaiting claim" : "Pending"}</td>
-                    <td className="p-2">{editable && (
+                    <td className="p-2">{member.revokedAt ? "Revoked" : member.state === "inactive" ? "Inactive" : member.claimedAt ? "Registered" : member.claimStartedAt ? "Claim in progress" : member.approvedUserId ? "Approved · Awaiting claim" : "Pending"}</td>
+                    <td className="p-2">{(editable || mayRevoke) && (
                       <div className="flex flex-wrap gap-2">
-                        {role === "student" && <button type="button" className="secondary-link" disabled={update.isPending} onClick={() => {
+                        {editable && role === "student" && <button type="button" className="secondary-link" disabled={update.isPending} onClick={() => {
                           setEditing(member._id);
                           setEditTarget(classroom ? { course: classroom.course, semester: classroom.semester, classId: classroom._id } : blankTarget);
                           update.reset();
                         }}>Edit class</button>}
-                        <button type="button" className="secondary-link" disabled={update.isPending}
-                          onClick={() => update.mutate({ id: member._id, state })}>{state === "active" ? "Reactivate" : "Deactivate"}</button>
+                        {mayRevoke && <button type="button" className="secondary-link" disabled={update.isPending}
+                          onClick={() => {
+                            const effect = member.claimedAt ? " Manage the current account role in People." : "";
+                            if (window.confirm(`Revoke authorization for ${member.normalizedEmail}?${effect}`)) {
+                              update.mutate({ id: member._id, revoke: true });
+                            }
+                          }}>Revoke authorization</button>}
+                        {editable && member.state === "inactive" && <button type="button" className="secondary-link"
+                          disabled={update.isPending} onClick={() => update.mutate({ id: member._id, state: "active" })}>Reactivate</button>}
                       </div>
                     )}</td>
                   </tr>

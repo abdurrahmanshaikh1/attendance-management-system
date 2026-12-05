@@ -1,12 +1,12 @@
 import UserService from "../services/user.service.js";
-import User from "../models/user.model.js";
 import config from "../config/environment.js";
 import {
   accessLifetime, authenticate, issueSession, publicAccount, readAccessToken,
-  readEmailVerificationToken, revokeSession,
+  revokeSession,
 } from "../services/sessionAuth.service.js";
 import { AppError } from "../utils/errors.js";
-import { claimAvailability, claimMembership } from "../services/authorizedMember.service.js";
+import { claimMembership } from "../services/authorizedMember.service.js";
+import { verifyRegistration } from "../services/registrationVerification.service.js";
 
 export function authCookieOptions() {
   return { httpOnly: true, secure: config.IS_PRODUCTION, sameSite: "lax", path: "/" };
@@ -67,10 +67,8 @@ export default {
   },
 
   async verifyEmail(req, res) {
-    const { id, email, authorizationId } = readEmailVerificationToken(req.body?.token);
-    const result = await User.updateOne({ _id: id, email }, { $set: { isVerified: true } });
-    if (!result.matchedCount) throw new AppError("Verification link is invalid.", 400);
-    res.json({ success: true, ...await claimAvailability(id, email, authorizationId) });
+    const result = await verifyRegistration(req.body?.token, req.body?.password);
+    res.json({ success: true, ...result });
   },
 
   async claimAuthorizedMembership(req, res) {

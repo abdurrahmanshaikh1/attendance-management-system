@@ -54,6 +54,7 @@ const { lectureModel } = await import("../src/models/lecture.model.js");
 const { enrollmentModel } = await import("../src/models/enrollment.model.js");
 const { default: AuthorizedMember } = await import("../src/models/authorizedMember.model.js");
 const { emailVerificationToken } = await import("../src/services/sessionAuth.service.js");
+const { ensureRoleDefinitions } = await import("../src/services/roleDefinitions.service.js");
 const { verifyFace } = await import("../src/utils/verifyFace.js");
 const { getEmailQueue } = await import("../src/queues/emailQueue.js");
 const { startEmailWorker } = await import("../src/workers/emailWorker.js");
@@ -86,7 +87,7 @@ async function request(method, path, status, role, body, headers = {}) {
     else jar.delete(name);
   }
   if (role) cookies.set(role, jar);
-  const result = await response.json();
+  const result = response.status === 204 ? {} : await response.json();
   assert.equal(response.status, status, `${method} ${path}: ${result.message || response.statusText}`);
   return result;
 }
@@ -96,6 +97,12 @@ try {
   await connectRedis();
   assert.deepEqual(await request("GET", "/health", 200), { status: "ok" });
   await Promise.all([attendanceSessionModel.init(), attendanceRecordModel.init(), lectureModel.init(), enrollmentModel.init()]);
+  const originalManagerRole = await Role.create({ name: "manager", description: "Pre-existing Manager definition" });
+  await Promise.all([ensureRoleDefinitions(), ensureRoleDefinitions()]);
+  const createdRoles = await Role.find().sort("name").lean();
+  assert.deepEqual(createdRoles.map(({ name }) => name), ["admin", "manager", "student", "teacher"]);
+  assert.equal(String(createdRoles[1]._id), String(originalManagerRole._id));
+  assert.equal(createdRoles[1].description, originalManagerRole.description);
   const seed = (seedPassword) => {
     const run = spawnSync(process.execPath, ["scripts/seed-demo.js"], {
       env: { ...process.env, DEMO_ACCOUNT_PASSWORD: seedPassword },
@@ -114,7 +121,11 @@ try {
   for (const user of after) assert.match(user.password, /^\$2[aby]\$/);
   console.log("PASS seeding is idempotent and preserves profiles and passwords");
 
-  const adminRole = await Role.create({ name: "admin", description: "Reserved test role" });
+  const adminRole = await Role.findOne({ name: "admin" });
+  const originalRoles = await Role.find().sort("name").lean();
+  await Promise.all([ensureRoleDefinitions(), ensureRoleDefinitions()]);
+  assert.deepEqual(await Role.find().sort("name").lean(), originalRoles);
+  await assert.rejects(Role.create({ name: "Teacher", description: "Duplicate role" }), { code: 11000 });
   const additionalTeacher = await User.create({
     firstName: "Other", lastName: "Teacher", email: "other@example.test",
     phoneNumber: "test:other", password, isVerified: true,
@@ -157,18 +168,29 @@ try {
   await request("PUT", roleTarget, 403, "student", { roleId: "manager" });
   for (const name of ["student", "manager", "teacher"]) {
     await request("PUT", roleTarget, 200, "manager", { roleId: name });
-    const { data: { user } } = await request("GET", "/api/auth/me", 200, "other");
+    await request("GET", "/api/auth/me", 401, "other");
+    const { data: { user } } = await request("POST", "/api/auth/login", 200, "other", { email: accounts.other, password });
     assert.equal(user._id, identities.other);
     assert.equal(user.isVerified, true);
     assert.equal(user.role.name, name);
   }
-  await request("PUT", roleTarget, 400, "manager", { roleId: "admin" });
+  await request("PUT", roleTarget, 403, "manager", { roleId: "admin" });
+  await request("PUT", roleTarget, 403, "teacher", { roleId: "teacher" });
+  await request("PUT", roleTarget, 403, "teacher", { roleId: "student" });
+  await request("PUT", `/api/auth/${identities.teacher}/role`, 403, "teacher", { roleId: "student" });
+  await request("DELETE", roleTarget, 403, "teacher");
+  await request("GET", "/api/people", 403, "student");
+  await request("GET", "/api/people", 403, "admin");
+  await request("GET", "/api/people?role=teacher", 403, "teacher");
+  assert.ok((await request("GET", "/api/people", 200, "teacher")).data.every(person => person.role.name === "student"));
+  await request("DELETE", `/api/auth/${identities.manager}/role`, 403, "manager");
   for (const [role, expected] of [["manager", ["manager"]], ["admin", ["admin"]]]) {
     const { data: { user } } = await request("GET", "/api/auth/me", 200, role);
     assert.deepEqual(user.roles, expected);
   }
   const managerRole = await Role.findOne({ name: "manager" });
   await request("PUT", roleTarget, 200, "manager", { roleId: "manager" });
+  await request("POST", "/api/auth/login", 200, "other", { email: accounts.other, password });
   for (const [primary, secondary, expected] of [
     ["manager", adminRole, ["manager", "admin"]],
     ["admin", managerRole, ["admin", "manager"]],
@@ -187,6 +209,10 @@ try {
     await request("GET", "/api/role", primary === "manager" ? 200 : 403, primary);
   }
   await request("PUT", roleTarget, 200, "manager", { roleId: "teacher" });
+  await User.updateOne({ _id: identities.admin }, { $set: { secondaryRoleId: managerRole._id } });
+  await request("DELETE", `/api/auth/${identities.manager}/role`, 409, "admin");
+  await User.updateOne({ _id: identities.admin }, { $unset: { secondaryRoleId: "" } });
+  await request("POST", "/api/auth/login", 200, "other", { email: accounts.other, password });
   await User.updateOne({ _id: identities.teacher }, { $set: { secondaryRoleId: adminRole._id } });
   assert.deepEqual((await request("GET", "/api/auth/me", 200, "teacher")).data.user.roles, ["teacher"]);
   await User.updateOne({ _id: identities.teacher }, { $unset: { secondaryRoleId: "" } });
@@ -204,6 +230,8 @@ try {
   jobCompleted.catch(() => {});
   const registered = await request("POST", "/api/people", 201, "manager", invite);
   assert.equal(registered.data.isVerified, false);
+  assert.equal(registered.data.role, null);
+  await request("PUT", `/api/auth/${registered.data._id}/role`, 409, "manager", { roleId: "student" });
   assert.equal(registered.verificationQueued, true);
   await request("POST", "/api/people", 409, "manager", invite);
   const inviteCredentials = { email: invite.email, password: registered.initialPassword };
@@ -216,7 +244,7 @@ try {
   const verificationLink = new URL(message.textContent.trim().split(/\s+/).at(-1));
   assert.equal(verificationLink.origin, base);
   assert.match(verificationLink.pathname, /^\/user-verification\/[^/]+$/);
-  await request("POST", "/api/auth/verify", 200, undefined, { token: decodeURIComponent(verificationLink.pathname.split("/").at(-1)) });
+  await request("POST", "/api/auth/verify", 200, undefined, { token: decodeURIComponent(verificationLink.pathname.split("/").at(-1)), password: inviteCredentials.password });
   await request("POST", "/api/auth/login", 200, "invited", inviteCredentials);
   await request("GET", "/api/attendance/dashboard", 200, "invited");
   console.log("PASS invited account, duplicate prevention, required verification, Redis worker, and signed email link (provider transport intercepted)");
@@ -240,11 +268,22 @@ try {
   const signupMessage = verificationMessages.find((entry) => entry.to[0].email === signup.email);
   assert.ok(signupMessage, "Self-registration must queue a verification email");
   const signupLink = new URL(signupMessage.textContent.trim().split(/\s+/).at(-1));
-  await request("POST", "/api/auth/verify", 200, undefined, { token: decodeURIComponent(signupLink.pathname.split("/").at(-1)) });
+  const signupToken = decodeURIComponent(signupLink.pathname.split("/").at(-1));
+  await request("POST", "/api/auth/verify", 428, undefined, { token: signupToken });
+  await request("POST", "/api/auth/verify", 400, undefined, { token: signupToken, password: "wrong-password" });
+  assert.equal((await request("POST", "/api/auth/verify", 200, undefined, { token: signupToken, password })).pendingAccess, true);
   const { data: { user: verifiedSignup } } = await request("POST", "/api/auth/login", 200, "signup", { email: signup.email, password });
   assert.equal(verifiedSignup.isVerified, true);
   assert.equal(verifiedSignup.role, null);
   await request("GET", "/api/attendance/dashboard", 403, "signup");
+  const teacherGrant = await request("POST", "/api/people/assign-student", 200, "teacher", { email: signup.email.toUpperCase() });
+  assert.equal(teacherGrant.data.role.name, "student");
+  await request("DELETE", `/api/auth/${signupAccount._id}/role`, 200, "manager");
+  await request("POST", "/api/people/assign-student", 403, "teacher", { email: signup.email });
+  const directory = await request("GET", `/api/people?search=${encodeURIComponent(signup.email)}`, 200, "manager");
+  assert.equal(directory.data[0].status, "revoked");
+  assert.equal(directory.data[0].faceDescriptor, undefined);
+  assert.equal(directory.data[0].password, undefined);
   console.log("PASS self-registration stores face enrollment, sends a signed link and requires an assigned role");
   const previousAccess = cookies.get("invited").get("token");
   const previousRefresh = cookies.get("invited").get("refreshToken");
@@ -392,6 +431,8 @@ try {
   await request("GET", `${membersUrl}?role=student`, 401);
   await request("GET", `${membersUrl}?role=student`, 403, "student");
   await request("POST", `${membersUrl}/confirm`, 403, "teacher", studentBatch);
+  await request("POST", `${membersUrl}/confirm`, 403, "teacher", { role: "teacher", emails: teacherEmail });
+  await request("POST", `${membersUrl}/confirm`, 400, "manager", { role: "manager", emails: teacherEmail });
   await request("POST", `${membersUrl}/preview`, 400, "manager", { ...studentBatch, classId: "invalid" });
   await request("POST", `${membersUrl}/preview`, 400, "manager", { ...studentBatch, role: "teacher" });
   const preview = await request("POST", `${membersUrl}/preview`, 200, "manager", studentBatch);
@@ -409,10 +450,13 @@ try {
   await assert.rejects(AuthorizedMember.create({
     normalizedEmail: studentEmail, role: "teacher", createdBy: identities.manager, updatedBy: identities.manager,
   }), { code: 11000 });
-  const sampleBatch = Array.from({ length: 105 }, (_, index) => `bulk-${index}-${suffix}@example.test`).join(";");
-  assert.equal((await request("POST", `${membersUrl}/confirm`, 200, "manager", { role: "teacher", emails: sampleBatch })).counts.saved, 105);
-  const page = await request("GET", `${membersUrl}?role=teacher&search=bulk-&page=2`, 200, "manager");
-  assert.equal(page.total, 105);
+  const addresses = Array.from({ length: 100 }, (_, index) => `bulk-${index}-${suffix}@example.test`);
+  const fullBatch = { role: "student", classId: classroom._id, emails: addresses.join("\n") };
+  await request("POST", `${membersUrl}/preview`, 400, "manager", { ...fullBatch, emails: `${fullBatch.emails}\nextra@example.test` });
+  assert.equal((await request("POST", `${membersUrl}/preview`, 200, "manager", fullBatch)).counts.valid, 100);
+  assert.equal((await request("POST", `${membersUrl}/confirm`, 200, "manager", fullBatch)).counts.saved, 100);
+  const page = await request("GET", `${membersUrl}?role=student&search=bulk-&page=2`, 200, "manager");
+  assert.equal(page.total, 100);
   assert.equal(page.data.length, 20);
   const pending = await request("GET", `${membersUrl}?role=student&search=${encodeURIComponent(studentEmail)}`, 200, "manager");
   assert.equal(pending.data[0].classId._id, classroom._id);
@@ -421,7 +465,21 @@ try {
     latitude: 23.25, longitude: 77.4, radius: 100,
   });
   await request("PATCH", `${membersUrl}/${pending.data[0]._id}`, 200, "manager", { classId: newClass._id });
-  console.log("PASS Manager-only bulk preview, validation, duplicates, conflicts, pagination, and class edits");
+  const originalCreateAuthorization = AuthorizedMember.create;
+  const failedAddress = `fail-${suffix}@example.test`;
+  AuthorizedMember.create = function (data) {
+    if (data.normalizedEmail === failedAddress) throw new Error("Simulated authorization insert failure");
+    return originalCreateAuthorization.call(this, data);
+  };
+  try {
+    const result = await request("POST", `${membersUrl}/confirm`, 200, "manager", {
+      role: "teacher", emails: `${failedAddress}\nsuccess-${suffix}@example.test`,
+    });
+    assert.deepEqual(result.rows.map(({ status }) => status), ["failed", "saved"]);
+  } finally {
+    AuthorizedMember.create = originalCreateAuthorization;
+  }
+  console.log("PASS Manager-only bulk preview, validation, duplicates, conflicts, partial failures, pagination, and class edits");
 
   verificationWorker = startEmailWorker();
   await verificationWorker.waitUntilReady();
@@ -430,7 +488,7 @@ try {
     const link = new URL(message.textContent.trim().split(/\s+/).at(-1));
     return decodeURIComponent(link.pathname.split("/").at(-1));
   }
-  async function registerForClaim(email) {
+  async function registerForClaim(email, legacy = true) {
     const sent = once(verificationWorker, "completed", { signal: AbortSignal.timeout(15000) });
     sent.catch(() => {});
     const response = await request("POST", "/api/auth/register", 201, undefined, {
@@ -440,8 +498,42 @@ try {
     assert.equal(response.data.user.role, null);
     assert.equal(response.data.user.isVerified, false);
     await sent;
+    if (legacy) {
+      // Model registrations created before automatic verification-based grants were introduced.
+      await User.updateOne({ _id: response.data.user._id }, { $unset: { signupPasswordRequired: "" } });
+    }
     return { id: response.data.user._id, token: latestVerificationToken(email) };
   }
+
+  const autoTeacher = `auto-teacher-${suffix}@example.test`;
+  const revokedTeacher = `revoked-teacher-${suffix}@example.test`;
+  await request("POST", `${membersUrl}/confirm`, 200, "manager", { role: "teacher", emails: `${autoTeacher}\n${revokedTeacher}` });
+  for (const [email, expected] of [[addresses[0], "student"], [autoTeacher, "teacher"], [revokedTeacher, undefined]]) {
+    const account = await registerForClaim(email, false);
+    const authorization = await AuthorizedMember.findOne({ normalizedEmail: email });
+    if (!expected) {
+      await request("DELETE", `${membersUrl}/${authorization._id}`, 204, "manager");
+      await request("PATCH", `${membersUrl}/${authorization._id}`, 409, "manager", { state: "active" });
+    }
+    await request("POST", "/api/auth/verify", 428, undefined, { token: account.token });
+    assert.equal((await User.findById(account.id)).roleId, undefined);
+    assert.equal((await User.findById(account.id)).isVerified, false);
+    const verify = () => request("POST", "/api/auth/verify", 200, undefined, { token: account.token, password, role: "manager" });
+    for (const result of await Promise.all([verify(), verify()])) {
+      assert.equal(result.role, expected);
+      assert.equal(Boolean(result.pendingAccess), !expected);
+    }
+    const claimed = await AuthorizedMember.findById(authorization._id);
+    assert.equal(String(claimed.claimedUserId), expected ? account.id : "undefined");
+    if (expected === "student") {
+      assert.equal(await enrollmentModel.countDocuments({ student: account.id, class: classroom._id, course: null }), 1);
+      const filtered = await request("GET", `/api/people?role=student&classId=${classroom._id}&semesterId=${semester._id}&search=${email}`, 200, "manager");
+      assert.equal(filtered.data[0]._id, account.id);
+      assert.equal(filtered.data[0].classes[0].semesterName, semester.name);
+    }
+  }
+  console.log("PASS automatic verified Student and Teacher grants, revocation, safe retries, and filtered People directory");
+
   const studentClaim = await registerForClaim(studentEmail);
   const freshPassword = randomBytes(21).toString("base64url");
   await request("POST", claimUrl, 409, undefined, { token: studentClaim.token, newPassword: freshPassword });

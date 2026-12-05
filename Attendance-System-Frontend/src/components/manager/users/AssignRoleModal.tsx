@@ -15,6 +15,7 @@ interface AssignRoleModalProps {
     currentRoleId: string;
     roles: Role[];
     isLoading: boolean;
+    error?: string;
     onClose: () => void;
     onSave: (userId: string, roleId: string) => void;
 }
@@ -30,6 +31,7 @@ export default function AssignRoleModal({
     currentRoleId,
     roles,
     isLoading,
+    error,
     onClose,
     onSave,
 }: AssignRoleModalProps) {
@@ -95,6 +97,7 @@ export default function AssignRoleModal({
                     )}
                 </div>
 
+                {error && <p role="alert" className="px-6 pb-4 text-sm">{error}</p>}
                 {/* Footer */}
                 <div className="px-6 pb-6 flex gap-3">
                     <button

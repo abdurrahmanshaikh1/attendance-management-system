@@ -3,6 +3,7 @@ import {attendanceSessionModel} from "./src/models/session.model.js";
 import app from "./src/app.js";
 import config from "./src/config/environment.js";
 import { connecDb } from "./src/config/database.js";
+import { ensureRoleDefinitions } from "./src/services/roleDefinitions.service.js";
 import { connectRedis } from "./src/config/redis.js";
 import { startEmailWorker } from "./src/workers/emailWorker.js";
 
@@ -15,6 +16,7 @@ try {
     throw new Error("Set FRONTEND_URL to the production HTTPS frontend origin.");
   }
   await connecDb();
+  await ensureRoleDefinitions();
   await connectRedis();
   if (config.BREVO_API_KEY && config.BREVO_SENDER_EMAIL) startEmailWorker();
   let expiring=false;

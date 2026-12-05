@@ -9,9 +9,12 @@ export interface User {
     firstName: string;
     lastName: string;
     email: string;
-    phoneNumber: string;
     isVerified: boolean;
-    role: UserRole;
+    role?: Pick<UserRole, "_id" | "name">;
+    roles: string[];
+    classes: { _id: string; name: string; section?: string; semesterName?: string }[];
+    status: "pending_verification" | "pending_access" | "active" | "revoked";
+    canAssign: boolean;
 }
 
 export interface UsersApiResponse {
