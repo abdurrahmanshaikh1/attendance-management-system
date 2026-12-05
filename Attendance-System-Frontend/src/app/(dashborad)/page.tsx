@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { captureCameraFrame, useCamera } from "@/hooks/useCamera";
+import { readAttendanceToken } from "@/lib/attendanceToken";
 import DashboardAnalytics from "@/components/experience/DashboardAnalytics";
 import Link from "next/link";
 import {AttendanceInsights,CampusCalendar} from "@/components/experience/Insights";
@@ -26,12 +28,9 @@ export default function StudentDashboard() {
   const [course, setCourse] = useState("");
   const [scanning, setScanning] = useState(false);
   const [token, setToken] = useState("");
-  const [camera, setCamera] = useState(false);
-  const [opening, setOpening] = useState(false);
-  const [cameraError, setCameraError] = useState("");
-  const video = useRef<HTMLVideoElement>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const mounted = useRef(false);
+  const { video, status: cameraStatus, error: cameraError, start: startCamera, stop: stopCamera } = useCamera("user");
+  const opening = cameraStatus === "opening";
+  const [scanError, setScanError] = useState("");
 
   const courses = useQuery({
     queryKey: ["student-courses"],
@@ -44,15 +43,7 @@ export default function StudentDashboard() {
   });
   const mark = useMutation({
     mutationFn: async () => {
-      const frame = video.current;
-      if (!frame?.videoWidth) throw new Error("Wait for the camera preview before checking in.");
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.min(frame.videoWidth, 640);
-      canvas.height = Math.round(frame.videoHeight * canvas.width / frame.videoWidth);
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("The camera image could not be captured.");
-      context.drawImage(frame, 0, 0, canvas.width, canvas.height);
-      const faceImage = canvas.toDataURL("image/jpeg", 0.8);
+      const faceImage = captureCameraFrame(video.current).toDataURL("image/jpeg", 0.8);
       const { coords } = await position();
       return api.post("/api/attendance/markattendance", {
         qrToken: token, latitude: coords.latitude, longitude: coords.longitude, accuracy:coords.accuracy, faceImage,
@@ -64,36 +55,15 @@ export default function StudentDashboard() {
     },
   });
 
-  function stopCamera() {
-    stream.current?.getTracks().forEach((track) => track.stop());
-    stream.current = null;
-    setCamera(false);
-  }
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      stream.current?.getTracks().forEach((track) => track.stop());
-    };
-  }, []);
-
-  async function startCamera() {
-    setOpening(true);
-    setCameraError("");
+  function chooseScan(value: string) {
     try {
-      const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-      if (!mounted.current || !video.current) {
-        next.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      stream.current = next;
-      video.current.srcObject = next;
-      setCamera(true);
-    } catch {
-      setCameraError("Allow camera access and try again.");
-    } finally {
-      setOpening(false);
+      setToken(readAttendanceToken(value));
+      setScanError("");
+      setScanning(false);
+      return true;
+    } catch (error) {
+      setScanError((error as Error).message);
+      return false;
     }
   }
 
@@ -101,7 +71,7 @@ export default function StudentDashboard() {
     stopCamera();
     mark.reset();
     setToken("");
-    setCameraError("");
+    setScanError("");
   }
 
   const panel = "rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5";
@@ -118,23 +88,24 @@ export default function StudentDashboard() {
           {!token && !scanning && <button className={primary} onClick={() => setScanning(true)}>Scan QR code</button>}
           {scanning && (
             <div className="space-y-3">
-              <QrScanner onScan={(value) => { setToken(value); setScanning(false); }} />
+              <QrScanner onScan={chooseScan} />
               <button onClick={() => setScanning(false)} className="text-sm text-[var(--primary)]">Cancel scan</button>
             </div>
           )}
           {token && !mark.isSuccess && (
             <div className="space-y-3">
               <p role="status" className="text-sm text-[var(--success)]">QR code scanned</p>
-              <video ref={video} autoPlay playsInline muted aria-label="Attendance camera preview"
-                className={camera ? "aspect-video w-full rounded-xl bg-black object-cover" : "hidden"} />
-              {camera
+              <video ref={video} playsInline muted aria-label="Attendance camera preview"
+                className={cameraStatus !== "idle" ? "aspect-video w-full rounded-xl bg-black object-contain" : "hidden"} />
+              {cameraStatus === "ready"
                 ? <button className={primary} disabled={mark.isPending} onClick={() => mark.mutate()}>{mark.isPending ? "Verifying…" : "Confirm check-in"}</button>
-                : <button className={primary} disabled={opening} onClick={startCamera}>{opening ? "Opening camera…" : "Open camera"}</button>}
-              <button disabled={mark.isPending || opening} onClick={reset} className="ml-3 text-sm text-[var(--primary)]">Scan again</button>
+                : <button className={primary} disabled={opening} onClick={() => { mark.reset(); void startCamera(); }}>{opening ? "Opening camera…" : "Open camera"}</button>}
+              {cameraStatus !== "idle" && <button type="button" disabled={mark.isPending} onClick={stopCamera} className="ml-3 text-sm text-[var(--primary)]">Close camera</button>}
+              <button disabled={mark.isPending} onClick={reset} className="ml-3 text-sm text-[var(--primary)]">Scan again</button>
             </div>
           )}
           {mark.isSuccess && <div className="space-y-3"><p role="status" className="text-[var(--success)]">Attendance recorded.</p><button className={primary} onClick={reset}>Check in to another lecture</button></div>}
-          {(cameraError || mark.error) && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{cameraError || mark.error?.message}</p>}
+          {(scanError || cameraError || mark.error) && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{scanError || cameraError || mark.error?.message}</p>}
           <Link href="/profile" className="mt-4 block text-sm text-[var(--primary)] hover:underline">Manage face verification</Link>
         </section>
         <section id="history" className={panel}>

@@ -152,7 +152,17 @@ try {
   }
   await request("GET", "/api/course/mycourses", 403, "admin");
   await request("GET", "/api/role", 200, "manager");
-  console.log("PASS login, token rotation, role boundaries and Admin isolation");
+  const roleTarget = `/api/auth/${identities.other}/role`;
+  await request("PUT", roleTarget, 403, "teacher", { roleId: "manager" });
+  await request("PUT", roleTarget, 403, "student", { roleId: "manager" });
+  for (const name of ["student", "manager", "teacher"]) {
+    await request("PUT", roleTarget, 200, "manager", { roleId: name });
+    const { data: { user } } = await request("GET", "/api/auth/me", 200, "other");
+    assert.equal(user._id, identities.other);
+    assert.equal(user.isVerified, true);
+    assert.equal(user.role.name, name);
+  }
+  console.log("PASS login, token rotation, guarded role assignment and Admin isolation");
 
   const invite = {
     firstName: "Verification", lastName: "Invite", email: `invite-${suffix}@example.com`,
@@ -300,6 +310,7 @@ try {
   await request("POST", "/api/attendance/markattendance", 422, "student", { ...locationInput, qrToken });
   await request("POST", "/api/auth/enroll-face", 403, "teacher", { password, faceDescriptor: descriptor });
   await request("POST", "/api/auth/enroll-face", 400, "student", { password, faceDescriptor: [] });
+  await request("POST", "/api/auth/enroll-face", 400, "student", { password, faceDescriptor: new Array(128).fill(0) });
   await request("POST", "/api/auth/enroll-face", 401, "student", { password: "wrong password", faceDescriptor: descriptor });
   await request("POST", "/api/auth/enroll-face", 200, "student", { password, faceDescriptor: descriptor });
   const { data: { user: enrolledStudent } } = await request("GET", "/api/auth/me", 200, "student");
@@ -329,8 +340,15 @@ try {
   assert.equal(history.percentage, 100);
   const { data: report } = await request("GET", `/api/enrollment/course/${course._id}/attendance`, 200, "manager");
   assert.equal(report[0].attendancePercentage, 100);
-  await assert.rejects(verifyFace(createCanvas(320, 240).toDataURL("image/png"), new Array(128).fill(0)),
-    { message: "Keep exactly one face in the camera frame." });
+  const blankPhoto = createCanvas(320, 240).toDataURL("image/png");
+  await assert.rejects(verifyFace(blankPhoto, new Array(128).fill(0)), { statusCode: 409 });
+  await assert.rejects(verifyFace(blankPhoto, [...descriptor.slice(0, -1), NaN]), { statusCode: 409 });
+  await assert.rejects(verifyFace(blankPhoto.replace("image/png", "image/jpeg"), descriptor), { statusCode: 400 });
+  await assert.rejects(verifyFace("data:image/png;base64,aGVsbG8=", descriptor), { statusCode: 400 });
+  await assert.rejects(verifyFace(createCanvas(2200, 2000).toDataURL("image/png"), descriptor),
+    { message: "The face photo is too large." });
+  await assert.rejects(verifyFace(blankPhoto, descriptor),
+    { message: "No face was detected. Face the camera in a well-lit area and try again." });
   console.log("PASS academic setup, QR rules, face model inference, manual attendance, history and reports");
 
   const membersUrl = "/api/authorized-members";

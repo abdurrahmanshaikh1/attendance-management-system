@@ -3,7 +3,8 @@ import {useEffect, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import Link from "next/link";
 import Workspace from "@/components/experience/Workspace";
-import SmartAttendance,{readAttendanceToken} from "@/components/student/SmartAttendance";
+import SmartAttendance from "@/components/student/SmartAttendance";
+import { readAttendanceToken } from "@/lib/attendanceToken";
 export default function AttendancePage(){
  const [link, setLink] = useState<{ token: string; error?: string }>();
  useEffect(() => {
