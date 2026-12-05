@@ -8,6 +8,7 @@ let models: Promise<FaceApi> | undefined;
 function loadModels() {
   models ??= import("face-api.js").then(async (faceapi) => {
     faceapi.env.monkeyPatch({
+      createCanvasElement: () => document.createElement("canvas"),
       fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(12000) }),
     });
     await Promise.all([
