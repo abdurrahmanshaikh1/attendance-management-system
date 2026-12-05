@@ -4,6 +4,7 @@ import peopleRoute from "./routes/people.route.js";
 import academicRoute from "./routes/academic.route.js";
 import authorizedMemberRoute from "./routes/authorizedMember.route.js";
 import { randomBytes } from "node:crypto";
+import { isIP } from "node:net";
 import express from "express";
 import mongoose from "mongoose";
 import cookieParser from "cookie-parser";
@@ -71,22 +72,34 @@ app.get("/health", (_req, res) => {
 
 const callbackPath = "/auth/google/callback";
 function resolveGoogleCallbackURL() {
-  const production = process.env.NODE_ENV === "production";
+  const production = config.IS_PRODUCTION;
   try {
     const callbackURL = config.GOOGLE_CALLBACK_URL
       ? new URL(config.GOOGLE_CALLBACK_URL)
       : new URL(callbackPath, config.RENDER_EXTERNAL_URL || (production ? undefined : frontendOrigin));
+    const frontendURL = new URL(frontendOrigin);
     const allowedProtocol = (url) => url.protocol === "https:" || (!production && url.protocol === "http:");
+    const hostname = callbackURL.hostname.replace(/\.$/, "");
+    const frontendHost = frontendURL.hostname.replace(/\.$/, "");
+    const productionCallback = hostname !== frontendHost && hostname !== "localhost" &&
+      !hostname.endsWith(".localhost") && !isIP(hostname.replace(/^\[|\]$/g, ""));
     if (callbackURL.pathname === callbackPath && !callbackURL.search && !callbackURL.hash &&
         !callbackURL.username && !callbackURL.password &&
-        allowedProtocol(callbackURL) && allowedProtocol(new URL(frontendOrigin))) {
+        allowedProtocol(callbackURL) && allowedProtocol(frontendURL) &&
+        (!production || productionCallback)) {
       return callbackURL;
     }
   } catch {
     // A missing or malformed OAuth URL should only disable Google sign-in.
   }
-  console.warn("Google OAuth requires FRONTEND_URL and a valid callback via RENDER_EXTERNAL_URL or GOOGLE_CALLBACK_URL (HTTPS in production).");
+  console.warn("Google OAuth requires FRONTEND_URL and a valid backend callback via RENDER_EXTERNAL_URL or GOOGLE_CALLBACK_URL (separate HTTPS host in production).");
 }
+
+app.use("/auth/google", (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Referrer-Policy", "no-referrer");
+  next();
+});
 
 const callbackURL = config.CLIENTID && config.CLIENTSECRET ? resolveGoogleCallbackURL() : undefined;
 if (callbackURL) {
@@ -96,11 +109,6 @@ if (callbackURL) {
   const failure = `${frontendOrigin}/login?google=failed`;
   const completePath = "/auth/google/complete";
   const callbackOnFrontend = callbackURL.origin === frontendOrigin;
-  app.use("/auth/google", (_req, res, next) => {
-    res.set("Cache-Control", "no-store");
-    res.set("Referrer-Policy", "no-referrer");
-    next();
-  });
   app.use(passport.initialize());
   passport.use(new GoogleStrategy({
     clientID: config.CLIENTID,

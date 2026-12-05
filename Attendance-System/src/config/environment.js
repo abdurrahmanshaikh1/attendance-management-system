@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 dotenv.config({ quiet: true })
 
 export default {
+    IS_PRODUCTION: process.env.NODE_ENV === "production" || process.env.RENDER === "true",
     MONGO_URI:process.env.MONGO_URI,
     PORT:Number(process.env.PORT || process.env.POER || 5000),
     REDIS_PORT:process.env.REDIS_PORT,

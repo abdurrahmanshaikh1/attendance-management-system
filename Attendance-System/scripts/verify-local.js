@@ -10,11 +10,17 @@ import { createCanvas } from "@napi-rs/canvas";
 
 const suffix = randomBytes(6).toString("hex");
 const password = randomBytes(18).toString("base64url");
+function localServicePort(key, fallback) {
+  const port = Number(process.env[key] ?? fallback);
+  assert.ok(Number.isInteger(port) && port > 0 && port <= 65535, `Invalid ${key}`);
+  return String(port);
+}
+
 const dbName = `attendance_verify_${suffix}`;
 Object.assign(process.env, {
-  MONGO_URI: `mongodb://127.0.0.1:27017/${dbName}?directConnection=true`,
+  MONGO_URI: `mongodb://127.0.0.1:${localServicePort("TEST_MONGO_PORT", 27017)}/${dbName}?directConnection=true`,
   REDIS_HOST: "127.0.0.1",
-  REDIS_PORT: "6379",
+  REDIS_PORT: localServicePort("TEST_REDIS_PORT", 6379),
   REDIS_URL: "",
   REDIS_PASSWORD: "",
   REDIS_USERNAME: "",

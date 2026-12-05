@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node scripts/verify-local.js",
+    "test": "npm run test:oauth && node scripts/verify-local.js",
+    "test:oauth": "node scripts/verify-google-oauth.js && node scripts/verify-google-oauth.js frontend && node scripts/verify-google-oauth.js loopback",
     "start": "node server.js",
     "start:browser-qa": "node scripts/start-browser-qa.js",
     "seed:demo": "node scripts/seed-demo.js"

@@ -80,7 +80,6 @@ function ClassModal({ mode, cls, courses, students, isPending, onClose, onSave }
     return matchesSearch;
   });
 
-  console.log(filteredStudents);
   
   const isValid = form.section.trim() && form.courses.length > 0 && form.name.trim();
 
