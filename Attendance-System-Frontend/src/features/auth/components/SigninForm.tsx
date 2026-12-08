@@ -64,7 +64,7 @@ const SigninForm = () => {
         <div className="auth-card">
 
           {/* Header */}
-          <div className="text-center mb-10">
+          <div className="auth-card-header text-center mb-10">
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-100 mb-6">
               <Sparkles size={26} />
             </div>
@@ -81,7 +81,7 @@ const SigninForm = () => {
             </div>
           )}
 
-          <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+          <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-6 max-md:space-y-3">
             <LabelInput
               label="Email Address"
               type="email"
@@ -113,7 +113,7 @@ const SigninForm = () => {
             <button
               type="submit"
               disabled={!ready || isLoggingIn}
-              className="group w-full h-[58px] bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl transition-all duration-300 flex items-center justify-center gap-3 shadow-lg shadow-blue-100 disabled:bg-blue-400 disabled:shadow-none mt-4"
+              className="group w-full h-[58px] bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl transition-all duration-300 flex items-center justify-center gap-3 shadow-lg shadow-blue-100 disabled:bg-blue-400 disabled:shadow-none mt-4 max-md:mt-0 max-md:h-auto max-md:min-h-11"
             >
               {isLoggingIn ? (
                 <Loader2 className="animate-spin" size={24} />
@@ -126,10 +126,10 @@ const SigninForm = () => {
             </button>
           </form>
 
-          <a href="/auth/google" className="mt-4 flex min-h-12 items-center justify-center rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+          <a href="/auth/google" className="mt-4 flex min-h-12 max-md:mt-3 max-md:min-h-11 items-center justify-center rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">
             Continue with Google
           </a>
-          <div className="mt-10 pt-6 border-t border-gray-100 text-center">
+          <div className="mt-10 pt-6 max-md:mt-3 max-md:pt-2 border-t border-gray-100 text-center">
             <p className="text-gray-500 font-medium">
               New here?{" "}
               <a href="/register" className="text-blue-600 font-bold hover:text-blue-700 transition-colors">

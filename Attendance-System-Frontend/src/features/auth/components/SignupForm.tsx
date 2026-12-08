@@ -48,13 +48,6 @@ const SignupForm = () => {
     };
 
     return (
-        /*
-         * KEY FIXES:
-         * 1. min-h-screen ensures the wrapper always fills the viewport
-         * 2. py-10 (instead of py-1) gives breathing room top & bottom so the card is never clipped
-         * 3. overflow-y-auto lets the page scroll if the card is taller than the viewport
-         * 4. Replaced bg-gray-500 with a clean gradient background
-         */
         <div className="auth-form-wrap">
 
             <div className="w-full max-w-[540px] z-10 my-auto">
@@ -63,7 +56,7 @@ const SignupForm = () => {
                 <div className="auth-card">
 
                     {/* Header */}
-                    <div className="text-center mb-8">
+                    <div className="auth-card-header text-center mb-8">
                         {/* Icon badge */}
                         <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-600 text-white shadow-md shadow-blue-200 mb-5">
                             <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -94,10 +87,10 @@ const SignupForm = () => {
                     )}
 
                     {/* Form */}
-                    <form method="post" className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
+                    <form method="post" className="space-y-4 max-md:space-y-1.5" onSubmit={handleSubmit(onSubmit)}>
 
                         {/* First + Last Name */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-2 gap-4 max-md:gap-2">
                             <LabelInput
                                 label="First Name"
                                 placeholder="John"
@@ -143,7 +136,7 @@ const SignupForm = () => {
                         />
 
                         {/* Face Capture */}
-                        <div>
+                        <div className="signup-face-field">
                             <p className="text-sm font-semibold text-gray-700 mb-2">Face Verification</p>
                             <FaceCapture onCapture={setFaceDescriptor} />
                             {!faceDescriptor ? (
@@ -160,7 +153,7 @@ const SignupForm = () => {
                         <button
                             type="submit"
                             disabled={!ready || isRegistering}
-                            className="group w-full h-[52px] bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold rounded-2xl transition-all duration-200 flex items-center justify-center gap-2.5 shadow-md shadow-blue-200 disabled:bg-blue-300 disabled:shadow-none mt-2"
+                            className="group w-full h-[52px] bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold rounded-2xl transition-all duration-200 flex items-center justify-center gap-2.5 shadow-md shadow-blue-200 disabled:bg-blue-300 disabled:shadow-none mt-2 max-md:mt-0 max-md:h-auto max-md:min-h-11"
                         >
                             {isRegistering ? (
                                 <Loader2 className="animate-spin" size={22} />
@@ -174,7 +167,7 @@ const SignupForm = () => {
                     </form>
 
                     {/* Footer */}
-                    <div className="mt-6 pt-5 border-t border-gray-100 text-center">
+                    <div className="mt-6 pt-5 max-md:mt-2 max-md:pt-1.5 border-t border-gray-100 text-center">
                         <p className="text-gray-500 text-sm font-medium">
                             Already have an account?{" "}
                             <a href="/login" className="text-blue-600 font-semibold hover:text-blue-700 transition-colors">
